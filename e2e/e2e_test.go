@@ -45,7 +45,7 @@ type env struct {
 }
 
 // debStable is newEnv's deb section.
-const debStable = "deb:\n  architectures: [amd64]\n  suites: [stable]\n"
+const debStable = "formats:\n  deb:\n    architectures: [amd64]\n    suites: [stable]\n"
 
 func newEnv(t *testing.T, extraConfig string) *env {
 	t.Helper()

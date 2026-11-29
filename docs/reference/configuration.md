@@ -17,10 +17,8 @@ where to sync from and how to sign. Everything garner learns while running
   `*_env` key.
 
 Every key is optional unless marked **required**. A key you leave out keeps
-its default. The format sections, `deb`, `rpm` and `oci`, are the exception: a
-format is enabled by its section being present, and at least one is
-required. An empty section (`deb:` or `deb: {}`) enables the format with
-the defaults below.
+its default. The format sections under [`formats`](#formats) are the
+exception: a format is enabled by its section being present.
 
 ## Value formats
 
@@ -36,7 +34,7 @@ the defaults below.
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `listen` | listen address | `:8080` | Where the HTTP server listens. Changing it needs a restart. |
-| `public_url` | URL, **required** | none | The URL clients use. It goes into the apt and dnf client files and the UI, and its host is the registry host that image names start with, unless `oci.public_url` is set. Must be an absolute `http` or `https` URL without credentials, a query or a fragment. A path is allowed, for example `https://example.com/garner/`; the registry still sits at `/v2/` on the host root (see `oci`). |
+| `public_url` | URL, **required** | none | The URL clients use. It goes into the apt and dnf client files and the UI, and its host is the registry host that image names start with, unless `formats.oci.public_url` is set. Must be an absolute `http` or `https` URL without credentials, a query or a fragment. A path is allowed, for example `https://example.com/garner/`; the registry still sits at `/v2/` on the host root (see `formats.oci`). |
 | `client_name` | name | `garner` | Prefix of the files clients install: `<name>.sources`, `<name>.repo`, and the dnf repo ID. Lowercase letters, digits, `.`, `_` and `-`; must start with a letter or digit. |
 | `trusted_proxies` | list of IPs or CIDR prefixes | `[]` | Reverse proxies whose `X-Forwarded-*` headers are honoured. Authenticated requests are accepted only from loopback, or from one of these with `X-Forwarded-Proto: https`. Others get `403`. |
 | `allow_insecure_auth` | bool | `false` | Accept authenticated requests over plain HTTP from any address. Tokens then travel unencrypted, so use this only on an isolated lab network. |
@@ -94,7 +92,22 @@ Promoting a new key re-signs every rpm package from its original. So does
 adding a new signing subkey to the first key, for example before the old
 one expires.
 
-## `deb`
+## `formats`
+
+The package formats garner serves, one section each: `deb`, `rpm` and
+`oci`. A format is enabled by its section being present, and at least one
+is required. An empty section (`deb:` or `deb: {}`) enables the format with
+the defaults below; a partial one keeps the defaults of the keys it leaves
+out.
+
+```yaml
+formats:
+  deb: {}
+  rpm:
+    releases: [stable, el9]
+```
+
+### `formats.deb`
 
 Present: garner serves an apt repository. Absent: deb is disabled.
 
@@ -103,7 +116,7 @@ Present: garner serves an apt repository. Absent: deb is disabled.
 | `architectures` | list | `[amd64]` | Debian architectures to publish. Lowercase letters, digits and `-`. Don't list `all`: architecture-independent packages are published under every listed architecture automatically. |
 | `suites` | list | `[stable]` | Suites to publish. Letters, digits, `.`, `_` and `-`. The first suite, or `stable` if listed, is the default: uploads without `--suite` and sources without asset rules use it, and its client file is served at the root, the others below `clients/<suite>/`. |
 
-## `rpm`
+### `formats.rpm`
 
 Present: garner serves dnf repositories. Absent: rpm is disabled.
 
@@ -120,15 +133,15 @@ of a disabled format are rejected.
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `architectures` | list | `[x86_64]` | rpm architectures to publish. Lowercase letters, digits and `_`. Don't list `noarch`; it is implicit, as `all` is for deb. `i686` is multilib: its packages are listed in the x86_64 repository, where dnf on x86_64 hosts finds them, so it requires `x86_64` and gets no repository of its own. |
-| `releases` | list | `[stable]` | Releases to publish. Same rules and default handling as `deb.suites`. |
+| `releases` | list | `[stable]` | Releases to publish. Same rules and default handling as `formats.deb.suites`. |
 
-## `oci`
+### `formats.oci`
 
 Present: garner is a container registry at `/v2/` on the host root, which
 `docker push`, `docker pull` and other OCI clients use. Absent: images are
 disabled.
 
-The registry's URL is `oci.public_url`, or else the scheme and host of
+The registry's URL is `formats.oci.public_url`, or else the scheme and host of
 `server.public_url`. A path in `server.public_url` is dropped, since OCI
 clients only look for `/v2/` at the host root: with `server.public_url:
 https://example.com/garner/`, images are `example.com/<name>` and the
@@ -293,8 +306,8 @@ Each entry of `assets`:
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `match` | glob, **required** | none | Asset file names this rule applies to. |
-| `suite` | suite name | empty | Target for `.deb` assets. Must be listed in `deb.suites`, so `deb` must be configured. |
-| `release` | release name | empty | Target for `.rpm` assets. Must be listed in `rpm.releases`, so `rpm` must be configured. |
+| `suite` | suite name | empty | Target for `.deb` assets. Must be listed in `formats.deb.suites`, so deb must be enabled. |
+| `release` | release name | empty | Target for `.rpm` assets. Must be listed in `formats.rpm.releases`, so rpm must be enabled. |
 
 Set `suite`, `release` or both. Rules are evaluated in order. The first rule
 whose `match` fits the asset name and that sets a target for the asset's
@@ -362,7 +375,7 @@ active until you restart:
 - `metrics.listen`
 - `database.url`
 - `storage.path`
-- adding or removing a format section (`deb`, `rpm`, `oci`)
+- adding or removing a format under `formats`
 
 A reload restarts only the sources whose effective settings changed,
 including inherited defaults and their forge's or registry's settings. The others keep
@@ -381,13 +394,12 @@ server:
 storage:
   path: /var/lib/garner
 
-deb:
-  architectures: [amd64, arm64]
-  suites: [stable, noble]
-
-rpm:
-  architectures: [x86_64]
-  releases: [stable, el9]
+formats:
+  deb:
+    architectures: [amd64, arm64]
+    suites: [stable, noble]
+  rpm:
+    releases: [stable, el9]
 
 forges:
   - name: forgejo

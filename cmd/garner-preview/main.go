@@ -143,15 +143,15 @@ func newRepo(ctx context.Context, log *slog.Logger, root, url, dir string) (*rep
 	cfg.Server.PublicURL = url
 	cfg.Storage.Path = root
 	cfg.Hash = "preview"
-	cfg.Deb.Suites = []string{"stable", "testing"}
-	cfg.Deb.Architectures = []string{"amd64", "arm64"}
-	cfg.RPM.Releases = []string{"stable", "testing"}
-	cfg.RPM.Architectures = []string{"x86_64", "aarch64"}
+	cfg.Formats.Deb.Suites = []string{"stable", "testing"}
+	cfg.Formats.Deb.Architectures = []string{"amd64", "arm64"}
+	cfg.Formats.RPM.Releases = []string{"stable", "testing"}
+	cfg.Formats.RPM.Architectures = []string{"x86_64", "aarch64"}
 	fms := []format.Format{deb.Format{}}
 	hasRPM := true
 	if f, err := rpm.NewFormat(signer); err != nil {
 		log.Warn("previewing without rpm", "err", err)
-		cfg.RPM, hasRPM = nil, false
+		cfg.Formats.RPM, hasRPM = nil, false
 	} else {
 		fms = append(fms, f)
 	}

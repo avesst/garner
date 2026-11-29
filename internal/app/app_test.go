@@ -26,7 +26,7 @@ func TestReloadAppliesLogSection(t *testing.T) {
 	write := func(format, level string) {
 		t.Helper()
 		yaml := fmt.Sprintf("server:\n  public_url: http://localhost\ndatabase:\n  url: sqlite://%s/garner.db\n"+
-			"storage:\n  path: %s\nlog:\n  format: %s\n  level: %s\ndeb: {}\n", dir, dir, format, level)
+			"storage:\n  path: %s\nlog:\n  format: %s\n  level: %s\nformats:\n  deb: {}\n", dir, dir, format, level)
 		if err := os.WriteFile(cfgPath, []byte(yaml), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +121,7 @@ func openFormatsIn(t *testing.T, dir, sections string, formats FormatsFunc) (*Ap
 // The registered formats must be exactly the configured sections.
 func TestOpenRejectsFormatsThatDoNotMatchSections(t *testing.T) {
 	none := func(*config.Config) ([]format.Format, error) { return nil, nil }
-	if a, _, err := openWith(t, "deb: {}\n", none); err == nil {
+	if a, _, err := openWith(t, "formats:\n  deb: {}\n", none); err == nil {
 		a.Close()
 		t.Fatal("Open accepted a configured deb section without a deb format")
 	} else if !strings.Contains(err.Error(), "do not match the configured sections") {
@@ -132,7 +132,7 @@ func TestOpenRejectsFormatsThatDoNotMatchSections(t *testing.T) {
 // Formats are built once, so a reload that adds or removes a format
 // section is rejected and the old configuration stays.
 func TestReloadRejectsFormatSectionChange(t *testing.T) {
-	a, cfgPath, err := openWith(t, "deb: {}\n", debOnly)
+	a, cfgPath, err := openWith(t, "formats:\n  deb: {}\n", debOnly)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,14 +141,14 @@ func TestReloadRejectsFormatSectionChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cfgPath, append(data, "rpm: {}\n"...), 0o644); err != nil {
+	if err := os.WriteFile(cfgPath, append(data, "  rpm: {}\n"...), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	err = a.Reload()
 	if err == nil || !strings.Contains(err.Error(), "changing the format sections needs a restart") {
 		t.Fatalf("reload error = %v, want a restart error", err)
 	}
-	if got := a.Config().Formats(); !slices.Equal(got, []string{"deb"}) {
+	if got := a.Config().FormatNames(); !slices.Equal(got, []string{"deb"}) {
 		t.Errorf("formats after rejected reload = %v, want [deb]", got)
 	}
 }
@@ -158,7 +158,7 @@ func TestReloadRejectsFormatSectionChange(t *testing.T) {
 // section is back. Unconfigured packages without a re-signed variant do
 // not hold the key back.
 func TestResignLeavesKeyUnrecordedForUnconfiguredFormat(t *testing.T) {
-	a, _, err := openWith(t, "deb: {}\n", debOnly)
+	a, _, err := openWith(t, "formats:\n  deb: {}\n", debOnly)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestResignLeavesKeyUnrecordedForUnconfiguredFormat(t *testing.T) {
 // garner publish goes through the same path as a scheduled publish, so its
 // duration, time and failures reach the metrics.
 func TestAPIPublishRecordsMetrics(t *testing.T) {
-	a, _, err := openWith(t, "deb: {}\n", debOnly)
+	a, _, err := openWith(t, "formats:\n  deb: {}\n", debOnly)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestAPIPublishRecordsMetrics(t *testing.T) {
 }
 
 func TestResignPendingMetric(t *testing.T) {
-	a, _, err := openWith(t, "deb: {}\n", debOnly)
+	a, _, err := openWith(t, "formats:\n  deb: {}\n", debOnly)
 	if err != nil {
 		t.Fatal(err)
 	}

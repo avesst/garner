@@ -208,8 +208,8 @@ func Open(ctx context.Context, configPath, version string, formats FormatsFunc) 
 	if a.Formats, err = format.NewRegistry(fms...); err != nil {
 		return nil, err
 	}
-	if got := a.Formats.Names(); !slices.Equal(got, cfg.Formats()) {
-		return nil, fmt.Errorf("formats %v do not match the configured sections %v", got, cfg.Formats())
+	if got := a.Formats.Names(); !slices.Equal(got, cfg.FormatNames()) {
+		return nil, fmt.Errorf("formats %v do not match the configured sections %v", got, cfg.FormatNames())
 	}
 	a.refreshCommit()
 
@@ -285,7 +285,7 @@ func (a *App) Reload() error {
 		}
 		// Formats are built once at start, so adding or removing a
 		// format section takes a restart.
-		if !slices.Equal(old.Formats(), new.Formats()) {
+		if !slices.Equal(old.FormatNames(), new.FormatNames()) {
 			restart = append(restart, "the format sections")
 		}
 		if len(restart) > 0 {
@@ -339,7 +339,7 @@ func (a *App) warnUnconfiguredFormats(ctx context.Context) {
 		return
 	}
 	for _, name := range slices.Sorted(maps.Keys(missing)) {
-		a.Log.Warn("packages of a format that is not configured are kept but not served; add its section to serve them",
+		a.Log.Warn("packages of a format that is not configured are kept but not served; add it under formats to serve them",
 			"format", name, "packages", missing[name].Total)
 	}
 }

@@ -76,8 +76,8 @@ When a project builds per OS release, map assets by file name:
 
 The first rule that matches the name and sets a target for the asset's
 format wins. With rules, an asset that no rule places is skipped and never
-downloaded. Every suite and release named must be configured in `deb:` or
-`rpm:`.
+downloaded. Every suite and release named must be configured in `formats.deb` or
+`formats.rpm`.
 
 ### Sync a whole organization or group
 

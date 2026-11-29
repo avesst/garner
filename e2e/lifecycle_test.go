@@ -36,7 +36,7 @@ perl -MIO::Socket::INET -e '
 func TestAptLifecycle(t *testing.T) {
 	for _, image := range aptImages {
 		t.Run(image, func(t *testing.T) {
-			e := newEnvWith(t, "deb:\n  architectures: [amd64, i386]\n  suites: [stable, testing]\n",
+			e := newEnvWith(t, "formats:\n  deb:\n    architectures: [amd64, i386]\n    suites: [stable, testing]\n",
 				"  gc_grace: 0s\n  snapshot_retention: 2\n", "")
 			c := startClient(t, image)
 			hello := func(v string) { e.upload(debtest.Build("garner-hello", v, "amd64", "hello "+v), "suite=stable") }

@@ -231,7 +231,7 @@ func rpmFixture(t *testing.T) *fixture {
 	}
 	reg, _ := format.NewRegistry(deb.Format{}, rf)
 	f.in.Formats, f.pub.Formats = reg, reg
-	f.cfg.RPM.Architectures = []string{"x86_64", "i686", "aarch64"}
+	f.cfg.Formats.RPM.Architectures = []string{"x86_64", "i686", "aarch64"}
 	addRPM := func(name string) {
 		data, err := os.ReadFile(filepath.Join("..", "rpm", "testdata", name))
 		if err != nil {

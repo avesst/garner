@@ -59,7 +59,7 @@ func TestFormatCompareStoredVersions(t *testing.T) {
 func TestClientKeysInline(t *testing.T) {
 	keys := "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQINBGabc\n=wxyz\n-----END PGP PUBLIC KEY BLOCK-----\n"
 	c := &config.Config{Server: config.Server{ClientName: "garner"},
-		Deb: &config.Deb{Suites: []string{"stable", "testing"}}}
+		Formats: config.Formats{Deb: &config.Deb{Suites: []string{"stable", "testing"}}}}
 	clients := (Format{}).Clients(c, "https://repo.example.com", []byte(keys))
 	if len(clients) != 2 {
 		t.Fatalf("got %d client files, want 2", len(clients))

@@ -17,7 +17,7 @@ At every [publish](publishing.md), garner keeps:
   can set its own `retention`; it applies to the packages that source
   delivers, and `defaults.retention` applies to uploads.
 - **Images:** every tagged image, plus the newest 10 untagged ones per
-  image name (`oci.retention`). An image becomes untagged when its tag
+  image name (`formats.oci.retention`). An image becomes untagged when its tag
   moves to a newer push or sync, so a deployment that pinned the old
   digest keeps working until it ages out. A registry source can set its
   own `retention` for its images; `defaults.retention` does not apply to
@@ -46,7 +46,7 @@ GC runs after every publish and once an hour, and `garner gc` (scope
    re-signed rpm variant, and its entry in the pool.
 3. **Image uploads** that never became part of an image: blobs pushed or
    synced that no manifest uses yet, and idle upload sessions, once they
-   are older than 24 hours (`oci.upload_expiry`).
+   are older than 24 hours (`formats.oci.upload_expiry`).
 4. **Leftovers** of a publish that crashed before it finished, once older
    than `storage.gc_grace`.
 
@@ -88,5 +88,5 @@ files.
 - [Publishing and snapshots](publishing.md)
 - [Storage](storage.md): what takes up space on disk
 - Configuration: [`defaults.retention`](../reference/configuration.md#defaults),
-  [`oci.retention` and `oci.upload_expiry`](../reference/configuration.md#oci),
+  [`formats.oci.retention` and `formats.oci.upload_expiry`](../reference/configuration.md#formatsoci),
   [`storage`](../reference/configuration.md#storage)

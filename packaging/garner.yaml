@@ -20,20 +20,21 @@ storage:
 database:
   url: sqlite:///var/lib/garner/garner.db
 
-# Each format section enables that format; remove the one you don't need.
-# rpm also needs createrepo_c, rpmsign, gpg, gpg-agent and gpgconf, which
-# the package recommends; without them garner does not start.
-deb:
-  architectures: [amd64]
-  suites: [stable]
+# Each format under formats is enabled; remove the one you don't need.
+formats:
+  deb:
+    architectures: [amd64]
+    suites: [stable]
 
-rpm:
-  architectures: [x86_64]
-  releases: [stable]
+  # rpm also needs createrepo_c, rpmsign, gpg, gpg-agent and gpgconf, which
+  # the package recommends; without them garner does not start.
+  rpm:
+    architectures: [x86_64]
+    releases: [stable]
 
-# Container images: uncomment to make garner a registry at /v2/ as well.
-# The reverse proxy must pass /v2/ to garner (see the README).
-# A hostname of its own for the registry keeps image references valid if
-# images later move to another registry.
-# oci:
-#   public_url: https://registry.example.com
+  # Container images: uncomment to make garner a registry at /v2/ as well.
+  # The reverse proxy must pass /v2/ to garner (see the README).
+  # A hostname of its own for the registry keeps image references valid if
+  # images later move to another registry.
+  # oci:
+  #   public_url: https://registry.example.com

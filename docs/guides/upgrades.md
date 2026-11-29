@@ -84,7 +84,7 @@ sudo apt update      # or: sudo dnf makecache
 - **The configuration fails validation**: fix it, then
   `sudo systemctl start garner`.
 - **rpm tools are missing** (`missing tools: ...`): install them, or
-  remove the `rpm:` section.
+  remove `rpm` from `formats`.
 
 ## Going back
 

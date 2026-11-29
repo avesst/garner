@@ -20,17 +20,13 @@ const DefaultPath = "/etc/garner/garner.yaml"
 
 // Config is the whole configuration file.
 type Config struct {
-	Server   Server   `yaml:"server"`
-	Metrics  Metrics  `yaml:"metrics"`
-	Log      Log      `yaml:"log"`
-	Database Database `yaml:"database"`
-	Storage  Storage  `yaml:"storage"`
-	Signing  Signing  `yaml:"signing"`
-	// Deb and RPM are nil when the file has no such section: a format is
-	// enabled by its section being present.
-	Deb        *Deb       `yaml:"deb"`
-	RPM        *RPM       `yaml:"rpm"`
-	OCI        *OCI       `yaml:"oci"`
+	Server     Server     `yaml:"server"`
+	Metrics    Metrics    `yaml:"metrics"`
+	Log        Log        `yaml:"log"`
+	Database   Database   `yaml:"database"`
+	Storage    Storage    `yaml:"storage"`
+	Signing    Signing    `yaml:"signing"`
+	Formats    Formats    `yaml:"formats"`
 	Defaults   Defaults   `yaml:"defaults"`
 	Forges     []Forge    `yaml:"forges"`
 	Registries []Registry `yaml:"registries"`
@@ -80,6 +76,14 @@ type Signing struct {
 type SigningKey struct {
 	KeyFile        string `yaml:"key_file"`
 	PassphraseFile string `yaml:"passphrase_file"`
+}
+
+// Formats holds a section per package format. A section is nil when the
+// file does not list it: a format is enabled by its key being present.
+type Formats struct {
+	Deb *Deb `yaml:"deb"`
+	RPM *RPM `yaml:"rpm"`
+	OCI *OCI `yaml:"oci"`
 }
 
 type Deb struct {
@@ -239,9 +243,9 @@ func (c *Config) Settings(s Source) Settings {
 
 // Default returns a configuration with every default from the design filled
 // in. Loading decodes the file on top of it, so keys the file leaves out keep
-// these values. Both format sections are filled in, so a section the file
+// these values. Every format section is filled in, so a section the file
 // sets keeps the defaults of the keys it leaves out; Parse then drops the
-// sections the file does not have.
+// sections the file does not list.
 func Default() *Config {
 	return &Config{
 		Server: Server{
@@ -257,9 +261,7 @@ func Default() *Config {
 			SnapshotRetention: 30,
 			MaxPackageSize:    2 << 30,
 		},
-		Deb: defaultDeb(),
-		RPM: defaultRPM(),
-		OCI: defaultOCI(),
+		Formats: Formats{Deb: defaultDeb(), RPM: defaultRPM(), OCI: defaultOCI()},
 		Defaults: Defaults{
 			Retention:    3,
 			PollInterval: time.Hour,
@@ -293,16 +295,16 @@ func (s Source) LocalName() string {
 	return s.Image
 }
 
-// Formats returns the names of the configured format sections, sorted.
-func (c *Config) Formats() []string {
+// FormatNames returns the names of the configured format sections, sorted.
+func (c *Config) FormatNames() []string {
 	var out []string
-	if c.Deb != nil {
+	if c.Formats.Deb != nil {
 		out = append(out, "deb")
 	}
-	if c.OCI != nil {
+	if c.Formats.OCI != nil {
 		out = append(out, "oci")
 	}
-	if c.RPM != nil {
+	if c.Formats.RPM != nil {
 		out = append(out, "rpm")
 	}
 	return out
@@ -333,21 +335,22 @@ func Parse(data []byte) (*Config, error) {
 	}
 	// Decoding leaves a preset section alone when the file lacks it, and
 	// sets it to nil for a bare "deb:". Presence is what enables a format.
-	keys := topLevelKeys(data)
+	keys := formatKeys(data)
+	f := &cfg.Formats
 	if !keys["deb"] {
-		cfg.Deb = nil
-	} else if cfg.Deb == nil {
-		cfg.Deb = defaultDeb()
+		f.Deb = nil
+	} else if f.Deb == nil {
+		f.Deb = defaultDeb()
 	}
 	if !keys["rpm"] {
-		cfg.RPM = nil
-	} else if cfg.RPM == nil {
-		cfg.RPM = defaultRPM()
+		f.RPM = nil
+	} else if f.RPM == nil {
+		f.RPM = defaultRPM()
 	}
 	if !keys["oci"] {
-		cfg.OCI = nil
-	} else if cfg.OCI == nil {
-		cfg.OCI = defaultOCI()
+		f.OCI = nil
+	} else if f.OCI == nil {
+		f.OCI = defaultOCI()
 	}
 	for i := range cfg.Forges {
 		if cfg.Forges[i].MaxConcurrent == 0 {
@@ -367,16 +370,18 @@ func Parse(data []byte) (*Config, error) {
 	return cfg, nil
 }
 
-// topLevelKeys returns the keys of the document's top-level mapping, with
+// formatKeys returns the keys of the document's formats mapping, with
 // merge keys resolved. The document has already decoded, so errors are not
 // possible here.
-func topLevelKeys(data []byte) map[string]bool {
-	var m map[string]any
+func formatKeys(data []byte) map[string]bool {
+	var m struct {
+		Formats map[string]any `yaml:"formats"`
+	}
 	keys := map[string]bool{}
 	if yaml.Unmarshal(data, &m) != nil {
 		return keys
 	}
-	for k := range m {
+	for k := range m.Formats {
 		keys[k] = true
 	}
 	return keys

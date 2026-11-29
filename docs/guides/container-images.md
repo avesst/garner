@@ -6,21 +6,23 @@ works is in [container images](../concepts/formats/oci.md).
 
 ## 1. Turn on the registry
 
-Add an `oci:` section to `/etc/garner/garner.yaml`:
+Add `oci` under `formats` in `/etc/garner/garner.yaml`:
 
 ```yaml
-oci: {}
+formats:
+  oci: {}
 ```
 
 To give the registry a hostname of its own, so image references survive
 a later move to another registry:
 
 ```yaml
-oci:
-  public_url: https://registry.example.com
+formats:
+  oci:
+    public_url: https://registry.example.com
 ```
 
-Adding a format section needs a restart, not a reload:
+Adding a format needs a restart, not a reload:
 
 ```sh
 garner config validate /etc/garner/garner.yaml
@@ -53,7 +55,7 @@ location /v2/ {
 }
 ```
 
-With `oci.public_url` on another hostname, give that hostname a server
+With `formats.oci.public_url` on another hostname, give that hostname a server
 block of its own with the same rule. The
 [README](../../README.md#put-it-behind-a-reverse-proxy) has the full
 proxy examples.
@@ -159,5 +161,5 @@ credentials.
 
 - [Container images](../concepts/formats/oci.md)
 - [Registries](../concepts/registries.md)
-- Configuration: [`oci`](../reference/configuration.md#oci),
+- Configuration: [`formats.oci`](../reference/configuration.md#formatsoci),
   [`registries`](../reference/configuration.md#registries)

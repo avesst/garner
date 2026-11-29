@@ -84,7 +84,7 @@ func newContainerEnv(t *testing.T) *containerEnv {
 }
 
 // bothFormats configures deb and rpm.
-const bothFormats = "deb:\n  suites: [stable]\nrpm:\n  architectures: [x86_64]\n  releases: [stable]\n"
+const bothFormats = "formats:\n  deb:\n    suites: [stable]\n  rpm:\n    architectures: [x86_64]\n    releases: [stable]\n"
 
 // writeConfig writes garner.yaml with both formats and extra appended at
 // the top level.

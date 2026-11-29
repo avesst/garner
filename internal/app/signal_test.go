@@ -24,7 +24,7 @@ func TestServeChild(t *testing.T) {
 	if dir == "" {
 		return
 	}
-	a, _, err := openIn(t, dir, "deb: {}\n")
+	a, _, err := openIn(t, dir, "formats:\n  deb: {}\n")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)

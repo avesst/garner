@@ -87,8 +87,8 @@ func TestRenderChecksumCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := config.Default()
-	cfg.RPM.Releases = []string{"stable"}
-	cfg.RPM.Architectures = []string{"x86_64"}
+	cfg.Formats.RPM.Releases = []string{"stable"}
+	cfg.Formats.RPM.Architectures = []string{"x86_64"}
 	cache := filepath.Join(dir, "cache")
 	render := func(name, cacheDir string, pkgs []*format.Package) string {
 		t.Helper()
@@ -164,7 +164,7 @@ func TestRenderChecksumCache(t *testing.T) {
 
 	// One file name served as two blobs, here in two releases, turns the
 	// cache off: an entry could only be right for one of them.
-	cfg.RPM.Releases = []string{"stable", "other"}
+	cfg.Formats.RPM.Releases = []string{"stable", "other"}
 	both := render("both", cache, []*format.Package{p, variant(fake, "other")})
 	if primaryChecksum(t, both) != primaryChecksum(t, plain) {
 		t.Error("stable lists another checksum when the same file name is served twice")
@@ -172,7 +172,7 @@ func TestRenderChecksumCache(t *testing.T) {
 	if es := entries(); len(es) != 0 {
 		t.Errorf("cache holds %v for a file name served as two blobs, want nothing", es)
 	}
-	cfg.RPM.Releases = []string{"stable"}
+	cfg.Formats.RPM.Releases = []string{"stable"}
 
 	// A package that is no longer rendered loses its entry.
 	render("refill", cache, []*format.Package{p})
@@ -216,7 +216,7 @@ func TestPoolPathAndClient(t *testing.T) {
 		t.Errorf("PoolPath = %s, want %s", got, want)
 	}
 	cfg := config.Default()
-	cfg.RPM.Releases = []string{"el10", "stable"}
+	cfg.Formats.RPM.Releases = []string{"el10", "stable"}
 	cs := f.Clients(cfg, "https://repo.example.com", nil)
 	if len(cs) != 2 {
 		t.Fatalf("got %d client files, want 2", len(cs))

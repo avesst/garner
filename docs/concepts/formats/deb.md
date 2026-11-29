@@ -1,23 +1,24 @@
 # deb: the apt repository
 
-With a `deb:` section, garner serves one signed apt repository under
+With `formats.deb`, garner serves one signed apt repository under
 `/deb`, from `.deb` packages that are uploaded or synced.
 
 ```yaml
-deb:
-  architectures: [amd64, arm64]
-  suites: [stable, noble, bookworm]
+formats:
+  deb:
+    architectures: [amd64, arm64]
+    suites: [stable, noble, bookworm]
 ```
 
 ## How it works
 
 ### Suites, components and architectures
 
-- **Suites** come from `deb.suites`; the default is `stable` alone. A
+- **Suites** come from `formats.deb.suites`; the default is `stable` alone. A
   suite can stand for a channel (`stable`, `testing`) or for an OS
   release (`noble`, `trixie`), when packages are built per release.
 - There is one **component**, `main`.
-- **Architectures** come from `deb.architectures`. `Release` lists every
+- **Architectures** come from `formats.deb.architectures`. `Release` lists every
   configured architecture, not only those with packages, and each has a
   `Packages` file, empty if need be. Packages with `Architecture: all` appear in
   every architecture's `Packages` file.
@@ -109,4 +110,4 @@ side.
 
 - [Signing](../signing.md)
 - [Ingest](../ingest.md): checks on `.deb` files
-- Configuration: [`deb`](../../reference/configuration.md#deb)
+- Configuration: [`formats.deb`](../../reference/configuration.md#formatsdeb)

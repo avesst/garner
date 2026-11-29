@@ -53,37 +53,37 @@ func (c *Config) Validate() error {
 			p.add(fmt.Sprintf("signing.keys[%d].key_file", i), "is required")
 		}
 	}
-	if c.Deb == nil && c.RPM == nil && c.OCI == nil {
+	if c.Formats.Deb == nil && c.Formats.RPM == nil && c.Formats.OCI == nil {
 		// About the whole file, so no key path.
-		p = append(p, "no package format is configured; add a deb, rpm or oci section")
+		p = append(p, "no package format is configured; list one or more of deb, rpm and oci under formats")
 	}
-	if c.OCI != nil {
-		if c.OCI.Retention < 0 {
-			p.add("oci.retention", "must not be negative, got %d", c.OCI.Retention)
+	if c.Formats.OCI != nil {
+		if c.Formats.OCI.Retention < 0 {
+			p.add("formats.oci.retention", "must not be negative, got %d", c.Formats.OCI.Retention)
 		}
-		if u := c.OCI.PublicURL; u != "" {
+		if u := c.Formats.OCI.PublicURL; u != "" {
 			if pu, err := url.Parse(u); err != nil ||
 				(pu.Scheme != "http" && pu.Scheme != "https") || pu.Host == "" || pu.User != nil ||
 				(pu.Path != "" && pu.Path != "/") || pu.RawQuery != "" || pu.Fragment != "" {
-				p.add("oci.public_url", "must be an absolute http or https URL without credentials, path, query or fragment (clients find the registry at /v2/ on the host root), got %q", redactURL(u))
+				p.add("formats.oci.public_url", "must be an absolute http or https URL without credentials, path, query or fragment (clients find the registry at /v2/ on the host root), got %q", redactURL(u))
 			}
 		}
-		if c.OCI.UploadExpiry < time.Minute {
-			p.add("oci.upload_expiry", "must be at least 1m, got %s", c.OCI.UploadExpiry)
+		if c.Formats.OCI.UploadExpiry < time.Minute {
+			p.add("formats.oci.upload_expiry", "must be at least 1m, got %s", c.Formats.OCI.UploadExpiry)
 		}
 	}
-	if c.Deb != nil {
-		validateList(&p, "deb.architectures", c.Deb.Architectures, reDebArch, "all")
-		validateList(&p, "deb.suites", c.Deb.Suites, reDistribution, "")
+	if c.Formats.Deb != nil {
+		validateList(&p, "formats.deb.architectures", c.Formats.Deb.Architectures, reDebArch, "all")
+		validateList(&p, "formats.deb.suites", c.Formats.Deb.Suites, reDistribution, "")
 	}
-	if c.RPM != nil {
-		validateList(&p, "rpm.architectures", c.RPM.Architectures, reRPMArch, "noarch")
+	if c.Formats.RPM != nil {
+		validateList(&p, "formats.rpm.architectures", c.Formats.RPM.Architectures, reRPMArch, "noarch")
 		// No x86_64 or EL host runs i686: i686 packages are multilib, served
 		// from the x86_64 repository.
-		if slices.Contains(c.RPM.Architectures, "i686") && !slices.Contains(c.RPM.Architectures, "x86_64") {
-			p.add("rpm.architectures", "i686 packages are published in the x86_64 repository (multilib), so x86_64 must be listed too")
+		if slices.Contains(c.Formats.RPM.Architectures, "i686") && !slices.Contains(c.Formats.RPM.Architectures, "x86_64") {
+			p.add("formats.rpm.architectures", "i686 packages are published in the x86_64 repository (multilib), so x86_64 must be listed too")
 		}
-		validateList(&p, "rpm.releases", c.RPM.Releases, reDistribution, "")
+		validateList(&p, "formats.rpm.releases", c.Formats.RPM.Releases, reDistribution, "")
 	}
 	validateSettings(&p, "defaults", Settings{Retention: c.Defaults.Retention,
 		PollInterval: c.Defaults.PollInterval, Verify: c.Defaults.Verify,
@@ -377,8 +377,8 @@ func (c *Config) validateRegistrySource(p *problems, sp string, s Source, regist
 	if !registries[s.Registry] {
 		p.add(sp+".registry", "unknown registry %q", s.Registry)
 	}
-	if c.OCI == nil {
-		p.add(sp+".registry", "registry sources need the oci section")
+	if c.Formats.OCI == nil {
+		p.add(sp+".registry", "registry sources need formats.oci")
 	}
 	if s.Repo != "" || s.Org != "" || s.Group != "" || len(s.Assets) > 0 || len(s.Include) > 0 ||
 		len(s.Exclude) > 0 || len(s.Checksums) > 0 || s.Recursive != nil || s.Archived || s.Forks {
@@ -462,17 +462,17 @@ func (c *Config) validateAssets(p *problems, sp string, rules []AssetRule) {
 		}
 		switch {
 		case r.Suite == "":
-		case c.Deb == nil:
-			p.add(rp+".suite", "set, but deb is not configured")
-		case !slices.Contains(c.Deb.Suites, r.Suite):
-			p.add(rp+".suite", "unknown suite %q (deb.suites: %s)", r.Suite, strings.Join(c.Deb.Suites, ", "))
+		case c.Formats.Deb == nil:
+			p.add(rp+".suite", "set, but formats.deb is not configured")
+		case !slices.Contains(c.Formats.Deb.Suites, r.Suite):
+			p.add(rp+".suite", "unknown suite %q (formats.deb.suites: %s)", r.Suite, strings.Join(c.Formats.Deb.Suites, ", "))
 		}
 		switch {
 		case r.Release == "":
-		case c.RPM == nil:
-			p.add(rp+".release", "set, but rpm is not configured")
-		case !slices.Contains(c.RPM.Releases, r.Release):
-			p.add(rp+".release", "unknown release %q (rpm.releases: %s)", r.Release, strings.Join(c.RPM.Releases, ", "))
+		case c.Formats.RPM == nil:
+			p.add(rp+".release", "set, but formats.rpm is not configured")
+		case !slices.Contains(c.Formats.RPM.Releases, r.Release):
+			p.add(rp+".release", "unknown release %q (formats.rpm.releases: %s)", r.Release, strings.Join(c.Formats.RPM.Releases, ", "))
 		}
 	}
 }

@@ -31,7 +31,7 @@ const maxIndexFile = 512 << 20
 // bug does not check itself.
 func (Format) Verify(ctx context.Context, r *format.VerifyRequest) []format.Problem {
 	v := &debVerifier{r: r}
-	for _, suite := range r.Config.Deb.Suites {
+	for _, suite := range r.Config.Formats.Deb.Suites {
 		if ctx.Err() != nil {
 			v.errorf("cancelled", r.Dir, "%v", ctx.Err())
 			break
@@ -115,8 +115,8 @@ func (v *debVerifier) suite(suite string) {
 	if s, _ := p.Get("Suite"); s != suite {
 		v.errorf("release", releasePath, "Suite is %q, want %q", s, suite)
 	}
-	if a, _ := p.Get("Architectures"); a != strings.Join(v.r.Config.Deb.Architectures, " ") {
-		v.errorf("release", releasePath, "Architectures is %q, want %q", a, strings.Join(v.r.Config.Deb.Architectures, " "))
+	if a, _ := p.Get("Architectures"); a != strings.Join(v.r.Config.Formats.Deb.Architectures, " ") {
+		v.errorf("release", releasePath, "Architectures is %q, want %q", a, strings.Join(v.r.Config.Formats.Deb.Architectures, " "))
 	}
 	sha, ok := releaseEntries(p, "SHA256")
 	if !ok {
@@ -163,7 +163,7 @@ func (v *debVerifier) suite(suite string) {
 		}
 	}
 
-	for _, arch := range v.r.Config.Deb.Architectures {
+	for _, arch := range v.r.Config.Formats.Deb.Architectures {
 		base := path.Join("main", "binary-"+arch, "Packages")
 		packages, ok := listed[base]
 		if !ok {

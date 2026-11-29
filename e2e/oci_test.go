@@ -44,7 +44,7 @@ func newOCIEnv(t *testing.T) *ociEnv {
 	url := "http://" + ln.Addr().String()
 	cfgPath := filepath.Join(dir, "garner.yaml")
 	cfg := fmt.Sprintf("server:\n  public_url: %s\nlog:\n  format: text\n  level: warn\n"+
-		"database:\n  url: sqlite://%s/garner.db\nstorage:\n  path: %s\n  gc_grace: 0s\noci: {}\n", url, dir, dir)
+		"database:\n  url: sqlite://%s/garner.db\nstorage:\n  path: %s\n  gc_grace: 0s\nformats:\n  oci: {}\n", url, dir, dir)
 	if err := os.WriteFile(cfgPath, []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}

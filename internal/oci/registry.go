@@ -510,7 +510,7 @@ func (g *Registry) stageStored(ctx context.Context, sha string) (bool, error) {
 }
 
 func (g *Registry) expiry() time.Duration {
-	if c := g.Config().OCI; c != nil {
+	if c := g.Config().Formats.OCI; c != nil {
 		return c.UploadExpiry
 	}
 	return 24 * time.Hour
@@ -884,7 +884,7 @@ func (g *Registry) deleteManifest(w http.ResponseWriter, r *http.Request, rt rou
 }
 
 // CollectUploads removes upload sessions idle for longer than
-// oci.upload_expiry and upload files without a session. GC calls it.
+// formats.oci.upload_expiry and upload files without a session. GC calls it.
 func (g *Registry) CollectUploads(ctx context.Context) error {
 	sessions, err := g.Store.Uploads(ctx)
 	if err != nil {

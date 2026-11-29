@@ -398,7 +398,7 @@ func TestSyncKeepsRollbackAndDelete(t *testing.T) {
 	}
 }
 
-// A registry source without its own retention keeps oci.retention
+// A registry source without its own retention keeps formats.oci.retention
 // untagged digests, not defaults.retention.
 func TestSyncRetentionDefault(t *testing.T) {
 	for _, tc := range []struct {
@@ -406,12 +406,12 @@ func TestSyncRetentionDefault(t *testing.T) {
 		retention *int
 		want      int // digests served of 5
 	}{
-		{"oci.retention", nil, 3},
+		{"formats.oci.retention", nil, 3},
 		{"source retention", ptr(1), 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
-			f.cfg.OCI.Retention = 2
+			f.cfg.Formats.OCI.Retention = 2
 			f.cfg.Defaults.Retention = 4
 			u := newUpstream(t)
 			f.configureSource(u, config.Source{Tags: []string{"latest"}, Retention: tc.retention}, config.Registry{})

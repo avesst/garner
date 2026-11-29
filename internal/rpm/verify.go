@@ -78,7 +78,7 @@ type primary struct {
 // than trusting createrepo_c's output.
 func (f *Format) Verify(ctx context.Context, r *format.VerifyRequest) []format.Problem {
 	v := &rpmVerifier{r: r}
-	for _, rel := range r.Config.RPM.Releases {
+	for _, rel := range r.Config.Formats.RPM.Releases {
 		for _, arch := range repoArches(r.Config) {
 			if ctx.Err() != nil {
 				v.errorf("cancelled", r.Dir, "%v", ctx.Err())

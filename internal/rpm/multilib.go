@@ -16,7 +16,7 @@ var multilib = map[string][]string{"x86_64": {"i686"}}
 // configured ones, except those another configured one carries.
 func repoArches(c *config.Config) []string {
 	var out []string
-	for _, a := range c.RPM.Architectures {
+	for _, a := range c.Formats.RPM.Architectures {
 		if carrier(c, a) == "" {
 			out = append(out, a)
 		}
@@ -28,7 +28,7 @@ func repoArches(c *config.Config) []string {
 // arch's packages, or "" if arch has its own.
 func carrier(c *config.Config, arch string) string {
 	for base, extra := range multilib {
-		if slices.Contains(extra, arch) && slices.Contains(c.RPM.Architectures, base) {
+		if slices.Contains(extra, arch) && slices.Contains(c.Formats.RPM.Architectures, base) {
 			return base
 		}
 	}

@@ -26,13 +26,14 @@ signing:
     - key_file: /etc/garner/keys/2026.asc
       passphrase_file: ""
 
-deb:
-  architectures: [amd64, arm64]
-  suites: [stable, noble]
+formats:
+  deb:
+    architectures: [amd64, arm64]
+    suites: [stable, noble]
 
-rpm:
-  architectures: [x86_64, aarch64]
-  releases: [stable, el9]
+  rpm:
+    architectures: [x86_64, aarch64]
+    releases: [stable, el9]
 
 defaults:
   retention: 3

@@ -1,14 +1,15 @@
 # Container images: the registry
 
-With an `oci:` section, garner is a container registry at `/v2/`.
+With `formats.oci`, garner is a container registry at `/v2/`.
 `docker`, `podman`, `skopeo`, `crane` and other OCI clients push to it and
 pull from it, and garner can copy selected images from other
 [registries](../registries.md).
 
 ```yaml
-oci:
-  public_url: https://registry.example.com   # optional
-  retention: 10
+formats:
+  oci:
+    public_url: https://registry.example.com   # optional
+    retention: 10
 ```
 
 ## How it works
@@ -65,7 +66,7 @@ for hosts that list the registry in `insecure-registries`.
 
 ### The registry's host
 
-Image references start with a host: `oci.public_url`'s, or else the host
+Image references start with a host: `formats.oci.public_url`'s, or else the host
 of `server.public_url`. Clients look for `/v2/` only at the host root, so
 a path in `server.public_url` does not apply to images. Giving the
 registry a hostname of its own, such as `registry.example.com`, lets you
@@ -101,4 +102,4 @@ not yet published, are never served, and a push cannot refer to them.
 
 - [Registries](../registries.md): syncing images from other registries
 - [Container images guide](../../guides/container-images.md)
-- Configuration: [`oci`](../../reference/configuration.md#oci)
+- Configuration: [`formats.oci`](../../reference/configuration.md#formatsoci)

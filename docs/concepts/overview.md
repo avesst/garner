@@ -31,8 +31,8 @@ read-only tree that apt, dnf and container clients read.
 
 **Formats.** garner serves `.deb` packages as an apt repository, `.rpm`
 packages as dnf repositories, and container images as an OCI registry. A
-format is turned on by its section in the configuration (`deb:`, `rpm:`,
-`oci:`). The rest of garner treats them alike: the same ingest, ownership,
+format is turned on by its section under `formats` in the configuration
+(`deb`, `rpm`, `oci`). The rest of garner treats them alike: the same ingest, ownership,
 publishing and retention apply to all three. See
 [deb](formats/deb.md), [rpm](formats/rpm.md) and
 [container images](formats/oci.md).

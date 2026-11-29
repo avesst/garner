@@ -60,7 +60,7 @@ func newFixture(t *testing.T) *fixture {
 	reg, _ := format.NewRegistry(deb.Format{})
 	cfg := config.Default()
 	cfg.Server.PublicURL = "http://repo.test"
-	cfg.Deb.Architectures = []string{"amd64", "arm64"}
+	cfg.Formats.Deb.Architectures = []string{"amd64", "arm64"}
 	cfg.Defaults.Retention = 2
 	cfg.Hash = "cafe"
 	f := &fixture{db: d.DB, root: root, cfg: cfg, keys: keys}
@@ -752,7 +752,7 @@ func TestUIStatusIgnoresPublicURLPath(t *testing.T) {
 // offers all of them.
 func TestClientFilePerSuite(t *testing.T) {
 	f := newFixture(t)
-	f.cfg.Deb.Suites = []string{"testing", "stable"}
+	f.cfg.Formats.Deb.Suites = []string{"testing", "stable"}
 	f.publish(t)
 	if src := f.read(t, "garner.sources"); !strings.Contains(src, "Suites: stable\n") {
 		t.Errorf("garner.sources:\n%s", src)
@@ -778,7 +778,7 @@ func TestClientFilePerSuite(t *testing.T) {
 	}
 
 	// With one suite left, the clients link goes away.
-	f.cfg.Deb.Suites = []string{"stable"}
+	f.cfg.Formats.Deb.Suites = []string{"stable"}
 	f.publish(t)
 	if _, err := os.Lstat(filepath.Join(f.root, "public", "clients")); !os.IsNotExist(err) {
 		t.Errorf("public/clients after dropping suites: %v", err)

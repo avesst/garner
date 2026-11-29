@@ -23,17 +23,17 @@ import (
 func formats(signer func() signing.Signer) app.FormatsFunc {
 	return func(cfg *config.Config) ([]format.Format, error) {
 		var out []format.Format
-		if cfg.Deb != nil {
+		if cfg.Formats.Deb != nil {
 			out = append(out, deb.Format{})
 		}
-		if cfg.RPM != nil {
+		if cfg.Formats.RPM != nil {
 			f, err := rpm.NewFormat(signer)
 			if err != nil {
-				return nil, fmt.Errorf("rpm is configured: %w (install them, or remove the rpm section)", err)
+				return nil, fmt.Errorf("rpm is configured: %w (install them, or remove formats.rpm)", err)
 			}
 			out = append(out, f)
 		}
-		if cfg.OCI != nil {
+		if cfg.Formats.OCI != nil {
 			out = append(out, oci.Format{})
 		}
 		return out, nil
@@ -43,7 +43,7 @@ func formats(signer func() signing.Signer) app.FormatsFunc {
 // attachLive gives formats with live endpoints their handlers: the OCI
 // registry at /v2/ (section 19).
 func attachLive(a *app.App) error {
-	if a.Config().OCI == nil {
+	if a.Config().Formats.OCI == nil {
 		return nil
 	}
 	reg := &oci.Registry{Store: a.Store, Blobs: a.Blobs, Ingester: a.Ingester, Config: a.Config,
@@ -63,7 +63,7 @@ func startSync(a *app.App) error {
 		Store: a.Store, Ingester: a.Ingester, Formats: a.Formats, Config: a.Config,
 		TmpDir: filepath.Join(cfg.Storage.Path, "tmp"), Log: a.Log,
 	}
-	if cfg.OCI != nil {
+	if cfg.Formats.OCI != nil {
 		syncManager.Images = &oci.Syncer{Store: a.Store, Blobs: a.Blobs, Ingester: a.Ingester}
 	}
 	syncManager.RegisterMetrics(a.Metrics)

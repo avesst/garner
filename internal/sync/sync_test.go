@@ -163,7 +163,7 @@ func newFixture(t *testing.T, src config.Source) *fixture {
 	blobs, _ := blob.Open(filepath.Join(dir, "blobs"))
 	reg, _ := format.NewRegistry(deb.Format{})
 	cfg := config.Default()
-	cfg.Deb.Suites = []string{"stable", "noble"}
+	cfg.Formats.Deb.Suites = []string{"stable", "noble"}
 	cfg.Forges = []config.Forge{{Name: "gh", Type: "github", MaxConcurrent: 1}}
 	src.Forge = "gh"
 	cfg.Sources = []config.Source{src}
@@ -843,7 +843,7 @@ func TestNewerReleaseEndsWaitForAssets(t *testing.T) {
 // configured, else the first one listed.
 func TestNoRulesUsesDefaultDistribution(t *testing.T) {
 	f := newFixture(t, config.Source{Name: "tool", Repo: "org/tool"})
-	f.cfg.Deb.Suites = []string{"noble", "jammy"}
+	f.cfg.Formats.Deb.Suites = []string{"noble", "jammy"}
 	rel := f.release("org/tool", "1", 1)
 	f.forge.add(rel, "tool_1.0_amd64.deb", debtest.Build("tool", "1.0", "amd64", "x"))
 	if st := f.sync(); st.LastError != "" {

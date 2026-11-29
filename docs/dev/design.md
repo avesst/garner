@@ -119,7 +119,7 @@ Multiple nodes and separate roles are later extensions (section 18).
 /rpm/<release>/<basearch>/pool/...       rpm package files
 /snapshots/<id>/deb/...   a specific snapshot, for pinning
 /snapshots/<id>/rpm/...
-/v2/...                   OCI registry, with the oci section (section 19)
+/v2/...                   OCI registry, with formats.oci (section 19)
 /healthz /readyz /metrics
 /api/v1/...
 ```
@@ -330,13 +330,14 @@ signing:
     - key_file: /etc/garner/keys/2026.asc
       passphrase_file: ""
 
-deb:
-  architectures: [amd64, arm64]
-  suites: [stable, noble]
+formats:
+  deb:
+    architectures: [amd64, arm64]
+    suites: [stable, noble]
 
-rpm:
-  architectures: [x86_64, aarch64]
-  releases: [stable, el9]
+  rpm:
+    architectures: [x86_64, aarch64]
+    releases: [stable, el9]
 
 defaults:
   retention: 3
@@ -390,14 +391,15 @@ sources:
     retention: 5
 ```
 
-Every suite or release referenced in `assets` must exist in `deb.suites` or
-`rpm.releases`. Validation rejects unknown ones.
+Every suite or release referenced in `assets` must exist in `formats.deb.suites` or
+`formats.rpm.releases`. Validation rejects unknown ones.
 
-Images add `oci:` and `registries:`, and registry sources; section 19
+Images add `formats.oci` and `registries:`, and registry sources; section 19
 shows them.
 
-A format is enabled by its section being present (`deb:`, `rpm:`, `oci:`); an empty
-section uses the defaults, and at least one format is required. Adding or
+A format is enabled by its section under `formats` being present (`deb`,
+`rpm`, `oci`); an empty section uses the defaults, and at least one format
+is required. Adding or
 removing a section takes a restart, because formats are built once at
 start. A removed section keeps the format's packages stored but unserved.
 
@@ -781,7 +783,7 @@ snapshot is rendered into a fresh directory.
 
 rpm support needs `createrepo_c`, `rpmsign`, `gpg`, `gpg-agent` and `gpgconf`
 on `PATH`
-(the container image ships them). With `rpm:` configured and a tool
+(the container image ships them). With `formats.rpm` configured and a tool
 missing, `serve` refuses to start and says which tools are missing.
 
 ### Rollback and pinning
@@ -1154,8 +1156,8 @@ of them, not just the formats that resemble deb and rpm.
   server rejects two formats claiming the same one. garner's own routes stay
   under `/api/`, `/snapshots/` and the few files listed in section 4.
 - **Configuration.** Format settings live in a section named after the
-  format, as `deb:` and `rpm:` do, and the section's presence enables the
-  format. Validation is delegated to the format.
+  format under `formats`, as `deb` and `rpm` do, and the section's
+  presence enables the format. Validation is delegated to the format.
 - **Serving model.** A format either renders static files into snapshots (deb,
   rpm, and probably PyPI) or needs live endpoints served by garner (OCI
   push). Both are supported by the interface. A live format cannot be served by
@@ -1293,10 +1295,10 @@ images pushed to garner or named by a source are stored (section 1).
   have no rows there.
 - Child manifests of an index are blobs of the index's package, not
   packages of their own. A manifest pushed by digest that no tag reaches is
-  collected after `oci.upload_expiry`.
+  collected after `formats.oci.upload_expiry`.
 - Blobs stored before a package references them, the layers and child
   manifests of a push or a sync, are kept by `staged_blobs` until
-  `oci.upload_expiry`; GC otherwise deletes every unreferenced blob. A
+  `formats.oci.upload_expiry`; GC otherwise deletes every unreferenced blob. A
   `HEAD` that lets a pushing client skip a staged layer extends its stage.
 - A finished upload is copied into a new blob file, never linked: a
   request still writing to the session can then only make the digest
@@ -1312,7 +1314,7 @@ images pushed to garner or named by a source are stored (section 1).
   another's in the static tree (`a/blobs` against the blobs of `a`).
 - OCI has no distributions. It uses one implicit distribution, `default`,
   which no request or configuration names.
-- Retention: every tagged package is kept, plus the `oci.retention` newest
+- Retention: every tagged package is kept, plus the `formats.oci.retention` newest
   untagged ones per name (default 10; a registry source's own `retention`
   when it sets one, never `defaults.retention`). Tagged
   packages do not count towards it. Deployments pin
@@ -1328,7 +1330,7 @@ requests set as clients expect. The README's proxy examples forward
 `/v2/` to garner. Under systemd the listening socket survives a restart,
 so pulls wait rather than fail.
 
-The registry's URL is `oci.public_url`, or else the scheme and host of
+The registry's URL is `formats.oci.public_url`, or else the scheme and host of
 `server.public_url`; a path is dropped, since clients look for `/v2/`
 only at the host root. It goes into the token realm, the UI's pull
 commands and its tag-list links. A hostname of its own decouples image
@@ -1407,7 +1409,7 @@ garner implements the push half of the OCI distribution spec.
   the package from future snapshots, like `garner remove`. Both need
   `admin`.
 - GC deletes blobs that no package references only after
-  `oci.upload_expiry` (default 24 h), and stale sessions then too. Without
+  `formats.oci.upload_expiry` (default 24 h), and stale sessions then too. Without
   this, GC would delete the layers of a push in progress.
 
 Authentication:
@@ -1434,10 +1436,11 @@ Authentication:
 ### Sync from registries
 
 ```yaml
-oci:
-  public_url: https://registry.example.com   # default: server.public_url's host
-  retention: 10               # untagged manifests kept per name
-  upload_expiry: 24h
+formats:
+  oci:
+    public_url: https://registry.example.com   # default: server.public_url's host
+    retention: 10               # untagged manifests kept per name
+    upload_expiry: 24h
 
 registries:
   - name: ghcr
@@ -1545,7 +1548,7 @@ sources:
   snapshot's tags, that `tags/list` lists exactly those tags, and that
   every blob a package references is in the pool with its recorded size.
 - The UI has a Container images tab (section 14): how to pull
-  and push, with the host taken from `oci.public_url` or else
+  and push, with the host taken from `formats.oci.public_url` or else
   `server.public_url`, and counts of
   images, tags, platforms and images per top-level namespace, then every
   image, paged and filterable. Clients need https, or the host in

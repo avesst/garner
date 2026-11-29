@@ -13,7 +13,7 @@ journalctl -u garner     # garner's own log
 | Log line | Cause | Fix |
 |---|---|---|
 | `database is in use by another garner process` | Another `garner serve`, or a local `garner token` command, holds the database lock | Stop the other process |
-| `missing tools: ...` | The `rpm:` section is configured, but `createrepo_c`, `rpmsign`, `gpg`, `gpg-agent` or `gpgconf` is not installed | Install them, or remove the `rpm:` section |
+| `missing tools: ...` | `formats.rpm` is configured, but `createrepo_c`, `rpmsign`, `gpg`, `gpg-agent` or `gpgconf` is not installed | Install them, or remove `formats.rpm` |
 | A key path and a validation message | The configuration file is invalid | `garner config validate` lists every problem; fix them |
 
 ## A reload is refused
@@ -35,7 +35,7 @@ These apply only at start:
 - `metrics.listen`
 - `database.url`
 - `storage.path`
-- adding or removing a format section (`deb`, `rpm`, `oci`)
+- adding or removing a format under `formats`
 
 Restart garner to apply them:
 
@@ -129,7 +129,7 @@ See the table in the
 
 `garner_storage_bytes` shows the size. Every package and layer that any
 kept snapshot lists stays on disk, so space is freed by keeping fewer
-versions (`defaults.retention`, `oci.retention`) or fewer snapshots
+versions (`defaults.retention`, `formats.oci.retention`) or fewer snapshots
 (`storage.snapshot_retention`). GC runs after every publish and hourly;
 `garner gc` runs it at once.
 

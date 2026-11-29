@@ -93,8 +93,8 @@ func (*Format) Compare(a, b *format.Package) int {
 	return CompareEVR(a.Epoch, a.Version, a.Release, b.Epoch, b.Version, b.Release)
 }
 
-func (*Format) Distributions(c *config.Config) []string { return c.RPM.Releases }
-func (*Format) Architectures(c *config.Config) []string { return c.RPM.Architectures }
+func (*Format) Distributions(c *config.Config) []string { return c.Formats.RPM.Releases }
+func (*Format) Architectures(c *config.Config) []string { return c.Formats.RPM.Architectures }
 
 // PoolPath is <prefix>/<hash16>/<name>-<version>-<release>.<arch>.rpm, with
 // <prefix> as for deb (section 4).
@@ -183,7 +183,7 @@ func copyFile(src, dst string) error {
 
 func (*Format) Links(c *config.Config) []format.Link {
 	var out []format.Link
-	for _, rel := range c.RPM.Releases {
+	for _, rel := range c.Formats.RPM.Releases {
 		for _, arch := range repoArches(c) {
 			dir := path.Join("rpm", rel, arch)
 			out = append(out,
@@ -198,7 +198,7 @@ func (*Format) Links(c *config.Config) []format.Link {
 func (*Format) Clients(c *config.Config, publicURL string, _ []byte) []format.ClientFile {
 	name := c.Server.ClientName
 	var out []format.ClientFile
-	for i, rel := range format.ClientOrder(c.RPM.Releases) {
+	for i, rel := range format.ClientOrder(c.Formats.RPM.Releases) {
 		// One repo ID for every release, so installing another replaces it.
 		p := format.ClientPath(i, rel, name+".repo")
 		content := fmt.Sprintf(`[%[1]s]
@@ -236,7 +236,7 @@ func (f *Format) Render(ctx context.Context, r *format.RenderRequest) error {
 			cache = ""
 		}
 	}
-	for _, rel := range c.RPM.Releases {
+	for _, rel := range c.Formats.RPM.Releases {
 		for _, arch := range repoArches(c) {
 			out := filepath.Join(r.Dir, rel, arch)
 			if err := f.renderRepo(ctx, r, rel, arch, out, cache); err != nil {

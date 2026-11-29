@@ -69,10 +69,10 @@ func (f Format) PoolPath(p *format.Package) string { return f.BlobPoolPath(p.Ser
 func (Format) Prepare(context.Context, string, string) (string, error) { return "", nil }
 
 func (Format) DefaultRetention(c *config.Config) int {
-	if c.OCI == nil {
+	if c.Formats.OCI == nil {
 		return 0
 	}
-	return c.OCI.Retention
+	return c.Formats.OCI.Retention
 }
 
 func (Format) FromRegistries() {}
@@ -428,12 +428,12 @@ func (Format) Rows(c *config.Config, publicURL string, pkgs []*format.Package, t
 	return rows
 }
 
-// registryURL is the scheme and host of oci.public_url, or of publicURL
+// registryURL is the scheme and host of formats.oci.public_url, or of publicURL
 // (server.public_url) when that is not set. Clients find the registry at
 // /v2/ on the host root, so a path is dropped.
 func registryURL(c *config.Config, publicURL string) string {
-	if c != nil && c.OCI != nil && c.OCI.PublicURL != "" {
-		publicURL = c.OCI.PublicURL
+	if c != nil && c.Formats.OCI != nil && c.Formats.OCI.PublicURL != "" {
+		publicURL = c.Formats.OCI.PublicURL
 	}
 	u, err := url.Parse(publicURL)
 	if err != nil || u.Host == "" {

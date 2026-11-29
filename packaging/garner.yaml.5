@@ -49,18 +49,9 @@ key.
 Every key is optional unless marked
 .BR required .
 A key you leave out keeps its default.
-The format sections,
-.BR deb ,
-.B rpm
-and
-.BR oci ,
-are the exception: a format is enabled by its section being present, and
-at least one is required.
-An empty section
-.RB ( deb:
-or
-.BR "deb: {}" )
-enables the format with the defaults below.
+The format sections under
+.B formats
+are the exception: a format is enabled by its section being present.
 .SH VALUE FORMATS
 .TP
 .I duration
@@ -117,7 +108,7 @@ Changing it needs a restart.
 The URL clients use.
 It goes into the apt and dnf client files and the UI, and its
 host is the registry host that image names start with, unless
-.B oci.public_url
+.B formats.oci.public_url
 is set.
 Must be an absolute
 .B http
@@ -243,7 +234,30 @@ unattended signing.
 To rotate keys: add the new key second, wait for clients to fetch the
 keyring, move the new key first, then remove the old key.
 Promoting a new key re\-signs every rpm package from its original.
-.SH DEB
+.SH FORMATS
+The package formats garner serves, one section each:
+.BR deb ,
+.B rpm
+and
+.BR oci .
+A format is enabled by its section being present, and at least one is
+required.
+An empty section
+.RB ( deb:
+or
+.BR "deb: {}" )
+enables the format with the defaults below; a partial one keeps the
+defaults of the keys it leaves out.
+.PP
+.RS
+.nf
+formats:
+  deb: {}
+  rpm:
+    releases: [stable, el9]
+.fi
+.RE
+.SS formats.deb
 Present: garner serves an apt repository.
 Absent: deb is disabled.
 .TP
@@ -270,7 +284,7 @@ if listed, is the default: uploads without
 and sources without asset rules use it, and its client file is served at
 the root, the others below
 .IR clients/<suite>/ .
-.SH RPM
+.SS formats.rpm
 Present: garner serves dnf repositories.
 Absent: rpm is disabled.
 .PP
@@ -313,8 +327,8 @@ and gets no repository of its own.
 .BR releases " (\fIlist\fR, default " [stable] )
 Releases to publish.
 Same rules and default handling as
-.BR deb.suites .
-.SH OCI
+.BR formats.deb.suites .
+.SS formats.oci
 Present: garner is a container registry at
 .I /v2/
 on the host root, which
@@ -331,7 +345,7 @@ scope, used with
 and the token's secret as the password.
 .PP
 The registry's URL is
-.BR oci.public_url ,
+.BR formats.oci.public_url ,
 or else the scheme and host of
 .BR server.public_url .
 A path in
@@ -764,20 +778,16 @@ Target for
 .B .deb
 assets.
 Must be listed in
-.BR deb.suites ,
-so
-.B deb
-must be configured.
+.BR formats.deb.suites ,
+so deb must be enabled.
 .TP
 .BR release " (\fIrelease name\fR, default empty)"
 Target for
 .B .rpm
 assets.
 Must be listed in
-.BR rpm.releases ,
-so
-.B rpm
-must be configured.
+.BR formats.rpm.releases ,
+so rpm must be enabled.
 .PP
 Set
 .BR suite ,
@@ -810,10 +820,8 @@ the running configuration stays active until you restart:
 .BR metrics.listen ,
 .BR database.url ,
 .BR storage.path ,
-and adding or removing a format section
-.RB ( deb ,
-.BR rpm ,
-.BR oci ).
+and adding or removing a format under
+.BR formats .
 .PP
 A reload restarts only the sources whose effective settings changed,
 including inherited defaults and their forge's or registry's settings.
@@ -832,13 +840,12 @@ server:
 storage:
   path: /var/lib/garner
 
-deb:
-  architectures: [amd64, arm64]
-  suites: [stable, noble]
-
-rpm:
-  architectures: [x86_64]
-  releases: [stable, el9]
+formats:
+  deb:
+    architectures: [amd64, arm64]
+    suites: [stable, noble]
+  rpm:
+    releases: [stable, el9]
 
 forges:
   \- name: forgejo

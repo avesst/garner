@@ -1,23 +1,24 @@
 # rpm: the dnf repositories
 
-With an `rpm:` section, garner serves signed dnf repositories, one per
+With `formats.rpm`, garner serves signed dnf repositories, one per
 release and architecture, from `.rpm` packages that are uploaded or
 synced.
 
 ```yaml
-rpm:
-  architectures: [x86_64, aarch64]
-  releases: [stable, el9, el10]
+formats:
+  rpm:
+    architectures: [x86_64, aarch64]
+    releases: [stable, el9, el10]
 ```
 
 ## How it works
 
 ### Releases and architectures
 
-- **Releases** come from `rpm.releases`; the default is `stable` alone.
+- **Releases** come from `formats.rpm.releases`; the default is `stable` alone.
   Like deb suites, a release can be a channel or an OS release (`el9`).
 - Each release has a repository per **architecture** in
-  `rpm.architectures`, at `/rpm/<release>/<arch>/`.
+  `formats.rpm.architectures`, at `/rpm/<release>/<arch>/`.
 - `noarch` packages are listed in every architecture's repository; the
   file is stored once.
 - `i686` is multilib only: with `i686` and `x86_64` configured, the
@@ -79,7 +80,7 @@ after a key change. See [signing](../signing.md#re-signing-rpm-packages).
 
 rpm support needs `createrepo_c`, `rpmsign`, `gpg`, `gpg-agent` and
 `gpgconf` on `PATH`. garner's packages recommend them and its container
-image ships them. With an `rpm:` section and a tool missing, garner
+image ships them. With `formats.rpm` and a tool missing, garner
 refuses to start and names the missing tools.
 
 ### Packages garner refuses
@@ -99,4 +100,4 @@ it for the whole repository. See
 ## See also
 
 - [Signing](../signing.md)
-- Configuration: [`rpm`](../../reference/configuration.md#rpm)
+- Configuration: [`formats.rpm`](../../reference/configuration.md#formatsrpm)

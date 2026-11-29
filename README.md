@@ -16,7 +16,7 @@ repositories or whole organizations and groups, and publishes their `.deb`
 and `.rpm` assets on its own. Packages can also be uploaded directly,
 typically from CI pipelines.
 
-**Container images too.** With the `oci` section, garner is also a
+**Container images too.** With `formats.oci`, garner is also a
 registry: CI pushes with `docker push`, hosts pull with `docker pull`, and
 images can be synced from ghcr.io, Docker Hub or a GitLab registry like
 releases are from forges.
@@ -72,13 +72,14 @@ publishes them. Nobody has to upload anything.
 
 ```yaml
 # Suites and releases that asset rules can target.
-deb:
-  architectures: [amd64, arm64]
-  suites: [stable, testing]
+formats:
+  deb:
+    architectures: [amd64, arm64]
+    suites: [stable, testing]
 
-rpm:
-  architectures: [x86_64]
-  releases: [stable, testing]
+  rpm:
+    architectures: [x86_64]
+    releases: [stable, testing]
 
 forges:
   - name: github
@@ -142,9 +143,9 @@ against GitHub's limit when they carry a token. The metric
 
 ### Container images
 
-With an `oci` section, garner is a registry at `/v2/` on the host root of
-`public_url`, or of `oci.public_url` if you give images a hostname of
-their own (see [configuration](docs/reference/configuration.md#oci)). Push
+With `formats.oci`, garner is a registry at `/v2/` on the host root of
+`public_url`, or of `formats.oci.public_url` if you give images a hostname of
+their own (see [configuration](docs/reference/configuration.md#formatsoci)). Push
 with a token that has the `upload` scope, its name as the user and its
 secret as the password:
 
@@ -159,7 +160,8 @@ of `team/mytool` makes the token's owner its owner. Images can also be
 synced from other registries:
 
 ```yaml
-oci: {}
+formats:
+  oci: {}
 
 registries:
   - name: ghcr
@@ -184,7 +186,7 @@ sources:
 ```
 
 Tags move when they move upstream, and the digest they pointed at stays
-pullable until `oci.retention` ages it out, so deployments that pin
+pullable until `formats.oci.retention` ages it out, so deployments that pin
 digests keep working. garner does not sign images; cosign signatures
 pushed as tags (`sha256-<digest>.sig`) are stored and served like any
 other tag.
@@ -248,15 +250,15 @@ rpm support needs `createrepo_c`, `rpmsign`, `gpg`, `gpg-agent` and `gpgconf`
 on `PATH`.
 The packages recommend them, so apt and dnf install them by default. If you
 install without recommended packages (`--no-install-recommends`, or dnf with
-`install_weak_deps=False`), install the tools yourself or remove the `rpm`
-section from the configuration; otherwise garner refuses to start.
+`install_weak_deps=False`), install the tools yourself or remove `formats.rpm`
+from the configuration; otherwise garner refuses to start.
 
 ### Configure and start
 
 The package does not enable the service, because garner needs a
 configuration and a signing key first. In `/etc/garner/garner.yaml`, set
-`server.public_url` to the URL clients use. The `deb` and `rpm` sections
-each enable a format; remove the one you don't need. With `rpm` present and
+`server.public_url` to the URL clients use. Each format under `formats` is
+enabled; remove the one you don't need. With `rpm` present and
 its tools missing, garner refuses to start. Then:
 
 ```sh
@@ -350,12 +352,12 @@ sudo usermod -aG garner caddy      # or www-data for nginx on Debian
 sudo systemctl restart caddy
 ```
 
-With the `oci` section, also pass `/v2/` to garner: image pushes and the
+With `formats.oci`, also pass `/v2/` to garner: image pushes and the
 registry's headers need it. Image pulls then pause while garner restarts;
 under systemd the listening socket stays open, so they wait rather than
 fail. The examples serve everything from one hostname at its root. With a
 path in `server.public_url`, `/v2/` still goes at the host root. With
-`oci.public_url` on another hostname, give that hostname its own server
+`formats.oci.public_url` on another hostname, give that hostname its own server
 block that passes `/v2/` to garner the same way.
 
 Caddy:
@@ -393,7 +395,7 @@ server {
         proxy_request_buffering off;
     }
 
-    location /v2/ {                       # with the oci section
+    location /v2/ {                       # with formats.oci
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -425,7 +427,7 @@ Then reload with `sudo systemctl reload garner`, and add the repository on
 the garner host itself as the UI describes. From then on, new
 garner releases arrive with the host's regular package updates.
 
-With an `oci` section, garner can serve its own container image too, for
+With `formats.oci`, garner can serve its own container image too, for
 CI jobs and container hosts that pull from garner instead of ghcr.io:
 
 ```yaml

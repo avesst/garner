@@ -61,7 +61,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	formats, _ := format.NewRegistry(Format{})
 	cfg := config.Default()
-	cfg.Deb, cfg.RPM = nil, nil
+	cfg.Formats.Deb, cfg.Formats.RPM = nil, nil
 	cfg.Server.PublicURL = "http://repo.test"
 	cfg.Storage.Path = root
 	cfg.Storage.GCGrace = 0
@@ -367,7 +367,7 @@ func TestManifestWithMissingLayerIsRefused(t *testing.T) {
 
 func TestRealmUsesOCIPublicURL(t *testing.T) {
 	f := newFixture(t)
-	f.cfg.OCI.PublicURL = "https://registry.test/"
+	f.cfg.Formats.OCI.PublicURL = "https://registry.test/"
 	resp, _ := f.doAs("", "", "GET", "/v2/", nil)
 	want := `Bearer realm="https://registry.test/v2/token",service="garner"`
 	if got := resp.Header.Get("WWW-Authenticate"); got != want {
@@ -384,12 +384,12 @@ func TestSummaryAndRowsUseRegistryHost(t *testing.T) {
 		tags = append(tags, format.Tag{Name: "team/tool", Tag: fmt.Sprint("v", i), PackageID: "1"})
 	}
 	for _, tt := range []struct{ name, ociURL, host string }{
-		{"oci.public_url", "https://registry.test/", "registry.test"},
+		{"formats.oci.public_url", "https://registry.test/", "registry.test"},
 		{"server.public_url without its path", "", "pkg.test"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := config.Default()
-			cfg.OCI.PublicURL = tt.ociURL
+			cfg.Formats.OCI.PublicURL = tt.ociURL
 			sum := Format{}.Summary(cfg, "https://pkg.test/garner", pkgs, tags)
 			if !strings.Contains(sum.Usage, "docker pull "+tt.host+"/<name>") || strings.Contains(sum.Usage, "garner/") {
 				t.Errorf("usage %q", sum.Usage)
@@ -605,7 +605,7 @@ func TestDeleteTagAndDigest(t *testing.T) {
 
 func TestRetentionKeepsTaggedAndNewestUntagged(t *testing.T) {
 	f := newFixture(t)
-	f.cfg.OCI.Retention = 1
+	f.cfg.Formats.OCI.Retention = 1
 	var imgs []*image
 	for i := range 4 {
 		img := newImage(MediaOCIManifest, fmt.Sprint(i), fmt.Sprint("layer ", i))

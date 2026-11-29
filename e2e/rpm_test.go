@@ -104,7 +104,7 @@ func TestRpmSurvivesSectionRemoval(t *testing.T) {
 	}
 
 	prev := e.current()
-	e.writeConfigWith("deb:\n  suites: [stable]\n", "")
+	e.writeConfigWith("formats:\n  deb:\n    suites: [stable]\n", "")
 	e.restart()
 	e.waitPublish(prev) // the start-up publish: the format set changed
 	if code := e.status("/rpm/stable/x86_64/repodata/repomd.xml"); code != http.StatusNotFound {
@@ -145,7 +145,7 @@ func TestRpmConfiguredWithoutToolsRefusesToStart(t *testing.T) {
 		t.Fatalf("garner started without the rpm tools (err %v):\n%s", err, out)
 	}
 	if !strings.Contains(string(out), "rpm is configured: missing tools: createrepo_c") ||
-		!strings.Contains(string(out), "install them, or remove the rpm section") {
+		!strings.Contains(string(out), "install them, or remove formats.rpm") {
 		t.Fatalf("unexpected output:\n%s", out)
 	}
 	e.start() // and it starts again with them
@@ -314,7 +314,7 @@ func (e *containerEnv) rpmPoolFiles() []string {
 // x86_64 package of the same version, from the x86_64 repository.
 func TestDnfMultilib(t *testing.T) {
 	e := newContainerEnv(t)
-	e.writeConfigWith("deb:\n  suites: [stable]\nrpm:\n  architectures: [x86_64, i686]\n  releases: [stable]\n", "")
+	e.writeConfigWith("formats:\n  deb:\n    suites: [stable]\n  rpm:\n    architectures: [x86_64, i686]\n    releases: [stable]\n", "")
 	e.restart()
 	for _, f := range []string{"garner-hello-2.0-1.x86_64.rpm", "garner-hello-2.0-1.i686.rpm"} {
 		data, err := os.ReadFile(filepath.Join("..", "internal", "rpm", "testdata", f))

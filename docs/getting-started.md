@@ -33,7 +33,7 @@ Open `/etc/garner/garner.yaml`. For this tutorial, change two things:
 
 - set `server.public_url` to the address other hosts reach this one on,
   for example `http://garner.example.lan:8080`;
-- delete the `rpm:` section, so only the apt repository is served.
+- delete `rpm` under `formats`, so only the apt repository is served.
 
 Then check the file:
 
@@ -157,7 +157,7 @@ garner's database.
 - **Packages from CI.** See [CI uploads](guides/ci-uploads.md).
 - **Releases synced from GitHub, GitLab or Forgejo.** See
   [syncing sources](guides/sync-sources.md).
-- **dnf and container images.** Add the `rpm:` or `oci:` section back;
+- **dnf and container images.** Add `rpm` or `oci` under `formats`;
   see [rpm](concepts/formats/rpm.md) and the
   [container images guide](guides/container-images.md).
 - **Before relying on it:** set up [backups](guides/backup-restore.md)

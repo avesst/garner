@@ -67,8 +67,8 @@ Uploads one `.deb` or `.rpm` and places it in a suite or release.
 | Parameter | In | Required | Meaning |
 |---|---|---|---|
 | (the file) | body | yes | The package file itself, sent as the raw request body, not as a form. garner reads its format, name, version and architecture from its contents; the file name does not matter. |
-| `suite` | query | no | The deb suite a `.deb` goes into. Must be one of `deb.suites`. Ignored for an `.rpm`. |
-| `release` | query | no | The rpm release an `.rpm` goes into. Must be one of `rpm.releases`. Ignored for a `.deb`. |
+| `suite` | query | no | The deb suite a `.deb` goes into. Must be one of `formats.deb.suites`. Ignored for an `.rpm`. |
+| `release` | query | no | The rpm release an `.rpm` goes into. Must be one of `formats.rpm.releases`. Ignored for a `.deb`. |
 
 Without `suite` or `release`, the package goes into `stable` if it is
 configured, else the first configured suite or release. Setting both lets

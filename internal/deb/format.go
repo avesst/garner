@@ -94,8 +94,8 @@ func version(p *format.Package) Version {
 
 func (Format) Compare(a, b *format.Package) int { return Compare(version(a), version(b)) }
 
-func (Format) Distributions(c *config.Config) []string { return c.Deb.Suites }
-func (Format) Architectures(c *config.Config) []string { return c.Deb.Architectures }
+func (Format) Distributions(c *config.Config) []string { return c.Formats.Deb.Suites }
+func (Format) Architectures(c *config.Config) []string { return c.Formats.Deb.Architectures }
 
 // PoolPath is main/<prefix>/<name>/<hash16>/<name>_<version>_<arch>.deb
 // (section 4); the version has no epoch, as in Debian's own file names.
@@ -131,7 +131,7 @@ func (Format) Clients(c *config.Config, publicURL string, keys []byte) []format.
 	name := c.Server.ClientName
 	signedBy := inlineField(keys)
 	var out []format.ClientFile
-	for i, suite := range format.ClientOrder(c.Deb.Suites) {
+	for i, suite := range format.ClientOrder(c.Formats.Deb.Suites) {
 		p := format.ClientPath(i, suite, name+".sources")
 		content := fmt.Sprintf("Types: deb\nURIs: %s/deb\nSuites: %s\nComponents: main\nSigned-By:%s",
 			publicURL, suite, signedBy)
@@ -169,10 +169,10 @@ type indexFile struct {
 func (Format) Render(ctx context.Context, r *format.RenderRequest) error {
 	c := r.Config
 	now := time.Now().UTC()
-	for _, suite := range c.Deb.Suites {
+	for _, suite := range c.Formats.Deb.Suites {
 		suiteDir := filepath.Join(r.Dir, "dists", suite)
 		var files []indexFile
-		for _, arch := range c.Deb.Architectures {
+		for _, arch := range c.Formats.Deb.Architectures {
 			var pkgs []*format.Package
 			for _, p := range r.Packages {
 				if p.Distribution == suite && (p.Arch == arch || p.Arch == "all") {
@@ -327,7 +327,7 @@ func releaseFile(c *config.Config, suite string, now time.Time, files []indexFil
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "Origin: %s\nLabel: %s\nSuite: %s\nCodename: %s\n", c.Server.ClientName, c.Server.ClientName, suite, suite)
 	fmt.Fprintf(&b, "Date: %s\n", now.Format("Mon, 02 Jan 2006 15:04:05 UTC"))
-	fmt.Fprintf(&b, "Architectures: %s\nComponents: main\nAcquire-By-Hash: yes\n", strings.Join(c.Deb.Architectures, " "))
+	fmt.Fprintf(&b, "Architectures: %s\nComponents: main\nAcquire-By-Hash: yes\n", strings.Join(c.Formats.Deb.Architectures, " "))
 	b.WriteString("MD5Sum:\n")
 	for _, f := range files {
 		sum := md5.Sum(f.data)

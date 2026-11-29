@@ -6,7 +6,8 @@ images from. garner is not a pull-through cache: it stores only the
 images a source names, and only the tags that source selects.
 
 ```yaml
-oci: {}
+formats:
+  oci: {}
 
 registries:
   - name: ghcr
@@ -40,7 +41,7 @@ and every layer, each checked against its digest. Layers garner already
 has, from any image, are not downloaded again.
 
 - **A tag that moves upstream moves in garner.** The digest it pointed at
-  becomes untagged and stays pullable until `oci.retention` (or the
+  becomes untagged and stays pullable until `formats.oci.retention` (or the
   source's `retention`) ages it out.
 - **A tag deleted upstream stays** in garner.
 - **The first run takes every matching tag**, so keep `tags` narrow.

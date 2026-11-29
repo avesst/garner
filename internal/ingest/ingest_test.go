@@ -39,7 +39,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	reg, _ := format.NewRegistry(deb.Format{})
 	cfg := config.Default()
-	cfg.Deb.Suites = []string{"stable", "noble"}
+	cfg.Formats.Deb.Suites = []string{"stable", "noble"}
 	cfg.Sources = []config.Source{{Name: "tool", Owns: []string{"tool-*"}}}
 	f := &fixture{cfg: cfg}
 	f.in = &Ingester{
@@ -324,7 +324,7 @@ func TestDefaultDistribution(t *testing.T) {
 		{[]string{"noble", "jammy"}, "noble"},
 	} {
 		f := newFixture(t)
-		f.cfg.Deb.Suites = tc.suites
+		f.cfg.Formats.Deb.Suites = tc.suites
 		res, err := f.upload(t, debtest.Build("app", "1.0", "amd64", "a"), "", "team")
 		if err != nil {
 			t.Fatalf("suites %v: %v", tc.suites, err)

@@ -370,8 +370,8 @@ func (s *Syncer) fetchTree(ctx context.Context, c *Client, image, digest string,
 		return nil, err
 	}
 	expiry := 24 * time.Hour
-	if cfg.OCI != nil {
-		expiry = cfg.OCI.UploadExpiry
+	if cfg.Formats.OCI != nil {
+		expiry = cfg.Formats.OCI.UploadExpiry
 	}
 	stage := func(b blob.Blob, f io.ReaderAt) error {
 		return s.Store.Tx(ctx, func(q *store.Queries) error {

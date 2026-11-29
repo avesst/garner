@@ -14,7 +14,7 @@ import (
 // server section, so cases can append indented server keys.
 const (
 	serverOnly = "server:\n  public_url: https://repo.example.com\n"
-	minimal    = "deb: {}\n" + serverOnly
+	minimal    = "formats:\n  deb: {}\n" + serverOnly
 )
 
 func TestDesignExampleIsValid(t *testing.T) {
@@ -64,18 +64,21 @@ func TestFormatSections(t *testing.T) {
 		formats    []string
 		check      func(*Config) bool
 	}{
-		{"bare deb", serverOnly + "deb:\n", []string{"deb"}, func(c *Config) bool {
-			return slices.Equal(c.Deb.Suites, []string{"stable"}) && slices.Equal(c.Deb.Architectures, []string{"amd64"})
+		{"bare deb", serverOnly + "formats:\n  deb:\n", []string{"deb"}, func(c *Config) bool {
+			return slices.Equal(c.Formats.Deb.Suites, []string{"stable"}) && slices.Equal(c.Formats.Deb.Architectures, []string{"amd64"})
 		}},
-		{"partial rpm", serverOnly + "rpm:\n  releases: [el10]\n", []string{"rpm"}, func(c *Config) bool {
-			return slices.Equal(c.RPM.Releases, []string{"el10"}) && slices.Equal(c.RPM.Architectures, []string{"x86_64"})
+		{"partial rpm", serverOnly + "formats:\n  rpm:\n    releases: [el10]\n", []string{"rpm"}, func(c *Config) bool {
+			return slices.Equal(c.Formats.RPM.Releases, []string{"el10"}) && slices.Equal(c.Formats.RPM.Architectures, []string{"x86_64"})
 		}},
-		{"both", serverOnly + "deb: {}\nrpm: {}\n", []string{"deb", "rpm"}, func(c *Config) bool { return true }},
-		{"bare oci", serverOnly + "oci:\n", []string{"oci"}, func(c *Config) bool {
-			return c.OCI.Retention == 10 && c.OCI.UploadExpiry == 24*time.Hour
+		{"both", serverOnly + "formats:\n  deb: {}\n  rpm: {}\n", []string{"deb", "rpm"}, func(c *Config) bool { return true }},
+		{"bare oci", serverOnly + "formats:\n  oci:\n", []string{"oci"}, func(c *Config) bool {
+			return c.Formats.OCI.Retention == 10 && c.Formats.OCI.UploadExpiry == 24*time.Hour
 		}},
-		{"through a merge key", serverOnly + "<<: {deb: {suites: [main]}}\n", []string{"deb"}, func(c *Config) bool {
-			return slices.Equal(c.Deb.Suites, []string{"main"})
+		{"through a merge key", serverOnly + "<<: {formats: {deb: {suites: [main]}}}\n", []string{"deb"}, func(c *Config) bool {
+			return slices.Equal(c.Formats.Deb.Suites, []string{"main"})
+		}},
+		{"merge key inside formats", serverOnly + "formats:\n  <<: {rpm: {releases: [el10]}}\n", []string{"rpm"}, func(c *Config) bool {
+			return slices.Equal(c.Formats.RPM.Releases, []string{"el10"})
 		}},
 	}
 	for _, tc := range tests {
@@ -84,11 +87,11 @@ func TestFormatSections(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := cfg.Formats(); !slices.Equal(got, tc.formats) {
+			if got := cfg.FormatNames(); !slices.Equal(got, tc.formats) {
 				t.Errorf("formats = %v, want %v", got, tc.formats)
 			}
 			if !tc.check(cfg) {
-				t.Errorf("deb = %+v, rpm = %+v", cfg.Deb, cfg.RPM)
+				t.Errorf("deb = %+v, rpm = %+v", cfg.Formats.Deb, cfg.Formats.RPM)
 			}
 		})
 	}
@@ -120,9 +123,9 @@ func TestInvalid(t *testing.T) {
 		{"postgres", minimal + "database:\n  url: postgres://db/garner\n", []string{"PostgreSQL is not supported yet"}},
 		{"relative sqlite", minimal + "database:\n  url: sqlite://garner.db\n", []string{"three slashes"}},
 		{"bad proxy", minimal + "  trusted_proxies: [\"10.0.0.0/33\"]\n", []string{"server.trusted_proxies[0]"}},
-		{"arch all", serverOnly + "deb:\n  architectures: [amd64, all]\n", []string{`"all" is implicit`}},
-		{"i686 without x86_64", serverOnly + "rpm:\n  architectures: [i686]\n", []string{"x86_64 must be listed too"}},
-		{"duplicate suite", serverOnly + "deb:\n  suites: [stable, stable]\n", []string{"listed twice"}},
+		{"arch all", serverOnly + "formats:\n  deb:\n    architectures: [amd64, all]\n", []string{`"all" is implicit`}},
+		{"i686 without x86_64", serverOnly + "formats:\n  rpm:\n    architectures: [i686]\n", []string{"x86_64 must be listed too"}},
+		{"duplicate suite", serverOnly + "formats:\n  deb:\n    suites: [stable, stable]\n", []string{"listed twice"}},
 		{"bad enum", minimal + "defaults:\n  verify: sometimes\n", []string{"defaults.verify"}},
 		{"negative min_release_age", minimal + "defaults:\n  min_release_age: -1h\n", []string{"defaults.min_release_age: must not be negative"}},
 		{"min_release_age in days", minimal + "defaults:\n  min_release_age: 14d\n", []string{"14d"}},
@@ -132,30 +135,34 @@ func TestInvalid(t *testing.T) {
 		{"unknown forge", minimal + "sources:\n  - {name: s, forge: nope, repo: a/b}\n", []string{`unknown forge "nope"`}},
 		{"repo and org", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, repo: a/b, org: a}\n", []string{"exactly one of repo, org or group"}},
 		{"group on github", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, group: a}\n", []string{"use org"}},
-		{"unknown suite", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    forge: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", suite: nobel}\n", []string{`unknown suite "nobel" (deb.suites: stable)`}},
+		{"unknown suite", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    forge: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", suite: nobel}\n", []string{`unknown suite "nobel" (formats.deb.suites: stable)`}},
 		{"bad glob", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, repo: a/b, owns: [\"[a-\"]}\n", []string{"sources[0].owns[0]"}},
 		{"bad checksums glob", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, repo: a/b, checksums: [\"ok\", \"[x\"]}\n", []string{"sources[0].checksums[1]"}},
 		{"no format", serverOnly, []string{"no package format is configured"}},
-		{"suite without deb", serverOnly + "rpm: {}\nforges:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    forge: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", suite: stable}\n", []string{"sources[0].assets[0].suite: set, but deb is not configured"}},
-		{"release without rpm", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    forge: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", release: stable}\n", []string{"sources[0].assets[0].release: set, but rpm is not configured"}},
-		{"oci retention", serverOnly + "oci:\n  retention: -1\n", []string{"oci.retention: must not be negative"}},
-		{"oci expiry", serverOnly + "oci:\n  upload_expiry: 10s\n", []string{"oci.upload_expiry"}},
-		{"oci public_url with path", serverOnly + "oci:\n  public_url: https://reg.example/v2\n", []string{"oci.public_url"}},
-		{"oci public_url not http", serverOnly + "oci:\n  public_url: reg.example\n", []string{"oci.public_url"}},
-		{"oci public_url with credentials", serverOnly + "oci:\n  public_url: https://u:secret@reg.example\n", []string{"oci.public_url", "u:xxxxx@"}},
-		{"public_url with credentials", "deb: {}\nserver:\n  public_url: https://u:secret@repo.example\n", []string{"server.public_url", "u:xxxxx@"}},
-		{"registry over http", serverOnly + "oci: {}\nregistries:\n  - {name: r, url: \"http://reg\"}\n", []string{"registries[0].url"}},
-		{"registry with path", serverOnly + "oci: {}\nregistries:\n  - {name: r, url: \"https://reg/v2\"}\n", []string{"without a path"}},
-		{"username without token", serverOnly + "oci: {}\nregistries:\n  - {name: r, url: \"https://reg\", username: u}\n", []string{"needs token_env or token_file"}},
-		{"bad auth host", serverOnly + "oci: {}\nregistries:\n  - {name: r, url: \"https://reg\", auth_hosts: [\"https://x\"]}\n", []string{"auth_hosts[0]"}},
-		{"registry source without oci", minimal + "registries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b, tags: [\"*\"]}\n", []string{"need the oci section"}},
-		{"registry source without tags", serverOnly + "oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b}\n", []string{"sources[0].tags"}},
-		{"registry source with assets", serverOnly + "oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b, tags: [x], repo: a/b}\n", []string{"only apply to forge sources"}},
-		{"bad image", serverOnly + "oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: A/B, tags: [x]}\n", []string{"sources[0].image"}},
-		{"reserved image name", serverOnly + "oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b, as: a/manifests, tags: [x]}\n", []string{"reserved component"}},
-		{"unknown registry", serverOnly + "oci: {}\nsources:\n  - {name: s, registry: r, image: a/b, tags: [x]}\n", []string{`unknown registry "r"`}},
-		{"forge and registry", serverOnly + "oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nforges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, registry: r, image: a/b, tags: [x]}\n", []string{"forge or registry, not both"}},
-		{"same local image name", serverOnly + "oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: a, registry: r, image: x/tool, as: tool, tags: [x]}\n  - {name: b, registry: r, image: y/tool, as: tool, tags: [x]}\n", []string{`sources[1]: serves its images as "tool", as source "a" does`}},
+		{"formats null", serverOnly + "formats:\n  # deb: {}\n", []string{"no package format is configured"}},
+		{"format at top level", serverOnly + "deb: {}\n", []string{"field deb not found"}},
+		{"unknown format", serverOnly + "formats:\n  apk: {}\n", []string{"field apk not found"}},
+		{"unknown format key", serverOnly + "formats:\n  deb:\n    suite: [stable]\n", []string{"field suite not found"}},
+		{"suite without deb", serverOnly + "formats:\n  rpm: {}\nforges:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    forge: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", suite: stable}\n", []string{"sources[0].assets[0].suite: set, but formats.deb is not configured"}},
+		{"release without rpm", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    forge: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", release: stable}\n", []string{"sources[0].assets[0].release: set, but formats.rpm is not configured"}},
+		{"oci retention", serverOnly + "formats:\n  oci:\n    retention: -1\n", []string{"formats.oci.retention: must not be negative"}},
+		{"oci expiry", serverOnly + "formats:\n  oci:\n    upload_expiry: 10s\n", []string{"formats.oci.upload_expiry"}},
+		{"oci public_url with path", serverOnly + "formats:\n  oci:\n    public_url: https://reg.example/v2\n", []string{"formats.oci.public_url"}},
+		{"oci public_url not http", serverOnly + "formats:\n  oci:\n    public_url: reg.example\n", []string{"formats.oci.public_url"}},
+		{"oci public_url with credentials", serverOnly + "formats:\n  oci:\n    public_url: https://u:secret@reg.example\n", []string{"formats.oci.public_url", "u:xxxxx@"}},
+		{"public_url with credentials", "formats:\n  deb: {}\nserver:\n  public_url: https://u:secret@repo.example\n", []string{"server.public_url", "u:xxxxx@"}},
+		{"registry over http", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"http://reg\"}\n", []string{"registries[0].url"}},
+		{"registry with path", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg/v2\"}\n", []string{"without a path"}},
+		{"username without token", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\", username: u}\n", []string{"needs token_env or token_file"}},
+		{"bad auth host", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\", auth_hosts: [\"https://x\"]}\n", []string{"auth_hosts[0]"}},
+		{"registry source without oci", minimal + "registries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b, tags: [\"*\"]}\n", []string{"need formats.oci"}},
+		{"registry source without tags", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b}\n", []string{"sources[0].tags"}},
+		{"registry source with assets", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b, tags: [x], repo: a/b}\n", []string{"only apply to forge sources"}},
+		{"bad image", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: A/B, tags: [x]}\n", []string{"sources[0].image"}},
+		{"reserved image name", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b, as: a/manifests, tags: [x]}\n", []string{"reserved component"}},
+		{"unknown registry", serverOnly + "formats:\n  oci: {}\nsources:\n  - {name: s, registry: r, image: a/b, tags: [x]}\n", []string{`unknown registry "r"`}},
+		{"forge and registry", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nforges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, registry: r, image: a/b, tags: [x]}\n", []string{"forge or registry, not both"}},
+		{"same local image name", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: a, registry: r, image: x/tool, as: tool, tags: [x]}\n  - {name: b, registry: r, image: y/tool, as: tool, tags: [x]}\n", []string{`sources[1]: serves its images as "tool", as source "a" does`}},
 		{"source override", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, repo: a/b, retention: 0}\n", []string{"sources[0].retention"}},
 	}
 	for _, tt := range tests {
@@ -175,17 +182,17 @@ func TestInvalid(t *testing.T) {
 }
 
 func TestOCIPublicURLWithTrailingSlashIsValid(t *testing.T) {
-	cfg, err := Parse([]byte(serverOnly + "oci:\n  public_url: https://reg.example/\n"))
+	cfg, err := Parse([]byte(serverOnly + "formats:\n  oci:\n    public_url: https://reg.example/\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.OCI.PublicURL != "https://reg.example/" {
-		t.Errorf("oci.public_url = %q", cfg.OCI.PublicURL)
+	if cfg.Formats.OCI.PublicURL != "https://reg.example/" {
+		t.Errorf("formats.oci.public_url = %q", cfg.Formats.OCI.PublicURL)
 	}
 }
 
 func TestAllProblemsReportedAtOnce(t *testing.T) {
-	_, err := Parse([]byte("deb: {}\nlog:\n  format: xml\n  level: loud\n"))
+	_, err := Parse([]byte("formats:\n  deb: {}\nlog:\n  format: xml\n  level: loud\n"))
 	var ve *ValidationError
 	if !errors.As(err, &ve) {
 		t.Fatalf("err = %v", err)
@@ -291,7 +298,9 @@ sources:
 // Forge and registry sources reserve names in different namespaces, so
 // the same glob in both is no conflict; two registry sources still clash.
 func TestOwnsOverlapByKind(t *testing.T) {
-	base := minimal + `oci: {}
+	base := serverOnly + `formats:
+  deb: {}
+  oci: {}
 forges:
   - {name: gh, type: github}
 registries:

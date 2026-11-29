@@ -133,7 +133,7 @@ func TestUIByEcosystem(t *testing.T) {
 		}
 	}
 	cfg := config.Default()
-	cfg.Deb.Suites = []string{"stable", "testing"}
+	cfg.Formats.Deb.Suites = []string{"stable", "testing"}
 	l := newUI(t, cfg, func(signer func() signing.Signer) []format.Format {
 		r, err := rpm.NewFormat(signer)
 		if err != nil {
@@ -228,7 +228,7 @@ func TestUIByEcosystem(t *testing.T) {
 // all; the page's script shows them a page at a time.
 func TestUIManyImages(t *testing.T) {
 	cfg := config.Default()
-	cfg.Deb, cfg.RPM = nil, nil
+	cfg.Formats.Deb, cfg.Formats.RPM = nil, nil
 	l := newUI(t, cfg, func(func() signing.Signer) []format.Format { return []format.Format{oci.Format{}} })
 	for i := range 500 {
 		l.image(fmt.Sprintf("ns%02d/image%03d", i%30, i), []string{"linux/amd64"}, "1.0")

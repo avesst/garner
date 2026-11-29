@@ -433,7 +433,7 @@ type run struct {
 func (r *run) sync(ctx context.Context) error {
 	if r.src.IsRegistry() {
 		if r.m.Images == nil {
-			return fmt.Errorf("no format syncs images; add the oci section")
+			return fmt.Errorf("no format syncs images; add formats.oci")
 		}
 		res, err := r.m.Images.SyncImages(ctx, r.src, r.cfg, r.log)
 		r.added = res.Added
