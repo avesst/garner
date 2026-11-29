@@ -45,6 +45,10 @@ sudo apt install ./garner_0.3.0_amd64.deb
 sudo dnf install ./garner-0.3.0-1.x86_64.rpm
 ```
 
+In a container, start a container from the new image on the same volume
+(see the [README](../../README.md#run-the-container-image)). Requests
+fail while the container is replaced.
+
 The package restarts garner when it is running. Under systemd, garner's
 listening socket stays open across the restart, so requests wait for the
 new process instead of failing. If a reverse proxy serves `public/` from

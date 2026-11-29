@@ -51,8 +51,12 @@ Deb first, end to end, then rpm. Each slice ends in something that runs.
   none against GitHub with a token or an organization.
 - On a real host, held packages and `approve`, a sync that adds a release,
   and a GC that deletes anything. Unit and e2e tests cover them.
-- Storage on NFS: a crash or reboot during a publish, NFS servers other
-  than Linux knfsd, and several nodes on one storage directory.
+- Storage on NFS: NFS servers other than Linux knfsd, and several nodes
+  on one storage directory. A garner crash at each step of a publish and
+  an NFS server reboot or reset during one recovered without a hand
+  (2026-11-28).
+- The container image as published by a release: the push to ghcr.io,
+  and a registry source syncing it from there.
 
 ## Verified on a test host
 
@@ -288,6 +292,30 @@ first run placed `otelcol-contrib` 0.165.0, verified by GitHub's digest,
 in 11 API requests. Not checked: rpm (no `createrepo_c` on that host), a
 later run picking up the next release, and the per-asset rule against a
 forge without digests.
+
+## Container image (after 0.2.2)
+
+The image is built from `Containerfile`: AlmaLinux 10's createrepo_c,
+rpm-sign and gnupg2 installed into an empty root, of which
+`container/root.sh` copies only the programs garner runs, rpm,
+bash and a few tools for CI jobs, the libraries they load, their run-time
+data and the rpm database. 30 MB compressed and 70 MB unpacked, against 46
+and 119 MB for the earlier image on `almalinux:10-minimal`. garner runs as
+UID 999.
+
+A release builds and tries the image before it publishes anything and
+pushes it to `ghcr.io/avesst/garner` last, tagged with the version, the
+minor version and `latest`; a pre-release gets only its own tag.
+
+Verified: `just e2e` runs every dnf test against garner in this image,
+re-signing after a key rotation included. On 2026-11-29 a deployment as
+the README describes it, with Docker, a named volume and the packaged
+configuration: `init`, `serve`, uploads from a CI-style container, apt,
+dnf and skopeo clients, the container recreated on the same volume,
+`SIGHUP` reload, `docker stop` (clean in 0.2 s), a read-only root with
+`/tmp` on tmpfs (rpm re-signing included), an upgrade to another image,
+and the Compose health check. A user other than the volume's owner exits
+with `permission denied`.
 
 ## Decisions to make when their slice arrives
 

@@ -55,7 +55,9 @@ garner upload --suite stable dist/mytool_1.2.0_amd64.deb
 ```
 
 For CI images without a package manager, each release also carries
-`garner` as a static binary, `garner_<version>_linux_amd64`.
+`garner` as a static binary, `garner_<version>_linux_amd64`, and a
+container image, `ghcr.io/avesst/garner`, that CI jobs can run it from
+(see [CI uploads](docs/guides/ci-uploads.md)).
 
 The first upload of a package name makes the token's owner (`team-a`) the
 owner of that name. Uploads of the name under any other owner are refused,
@@ -201,9 +203,10 @@ under `/snapshots/<id>/`.
 ## Install
 
 Install the package, configure and start the service, and put it behind a
-reverse proxy. Optionally, let garner keep itself up to date.
+reverse proxy. Optionally, let garner keep itself up to date. To run garner
+as a container instead, see [Run the container image](#run-the-container-image).
 
-garner runs on Linux amd64 with systemd. Its packages are tested on
+garner runs on Linux amd64 with systemd, or as a container. Its packages are tested on
 Debian 13, Ubuntu 26.04 LTS, AlmaLinux 10 and Fedora 44. apt and dnf as
 clients are tested on Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04 LTS,
 AlmaLinux 9 and 10, Rocky Linux 10 and Fedora 44.
@@ -268,6 +271,47 @@ and an admin token. The token is printed once.
 Client setup instructions for apt and dnf, and for pulling and pushing
 images, are in the UI at `public_url`, with a tab per ecosystem
 that also lists every package or image, filterable and a page at a time.
+
+### Run the container image
+
+Each release is also published as `ghcr.io/avesst/garner`, tagged with
+its version (`0.3.0`), its minor version (`0.3`) and `latest`. The image
+holds garner and the tools rpm support needs, runs as UID and GID 999, and
+keeps its data in the volume `/var/lib/garner`. Start from the packaged
+configuration, set `server.public_url`, and keep `storage.path` and the
+database in `/var/lib/garner`, as that file does:
+
+```sh
+curl -fsSL -o garner.yaml https://raw.githubusercontent.com/avesst/garner/main/packaging/garner.yaml
+docker volume create garner
+docker run --rm -v garner:/var/lib/garner -v "$PWD/garner.yaml:/etc/garner/garner.yaml:ro" \
+    ghcr.io/avesst/garner:0.3 init
+docker run -d --name garner --restart unless-stopped -p 127.0.0.1:8080:8080 \
+    -v garner:/var/lib/garner -v "$PWD/garner.yaml:/etc/garner/garner.yaml:ro" \
+    ghcr.io/avesst/garner:0.3
+```
+
+`init` prints the admin token once, as with the package. On a host with
+SELinux, add `,z` to the configuration's mount options.
+
+- A named volume takes the image's ownership. A host directory mounted at
+  `/var/lib/garner` instead must belong to UID 999, or garner exits with
+  `permission denied`.
+- `docker kill -s HUP garner` reloads the configuration, and `docker stop`
+  shuts garner down cleanly.
+- The root file system can be read-only (`--read-only`) when `/tmp` is a
+  tmpfs (`--tmpfs /tmp`); rpm re-signing works there.
+- The image has no `HEALTHCHECK`. Point a Kubernetes probe at `/readyz`;
+  for Docker or Compose, bash in the image can do the request:
+
+  ```yaml
+  healthcheck:
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+  ```
+
+To upgrade, start a container from the new image on the same volume. garner
+publishes a new snapshot at start, so `garner verify --wait 5m` right after
+waits for it.
 
 ### Put it behind a reverse proxy
 
@@ -380,6 +424,26 @@ sources:
 Then reload with `sudo systemctl reload garner`, and add the repository on
 the garner host itself as the UI describes. From then on, new
 garner releases arrive with the host's regular package updates.
+
+With an `oci` section, garner can serve its own container image too, for
+CI jobs and container hosts that pull from garner instead of ghcr.io:
+
+```yaml
+registries:
+  - name: ghcr                # public images need no credentials
+    url: https://ghcr.io
+
+sources:
+  - name: garner-image
+    registry: ghcr
+    image: avesst/garner
+    tags: ["latest", "[0-9]*"]
+    as: garner
+    owns: ["garner"]
+```
+
+The image is then `<public_url host>/garner:0.3.0`, and its tags move
+when they move on ghcr.io.
 
 If a release breaks garner, the host can't fetch the fix from its own
 repository. Install the fixed package from GitHub as described above.

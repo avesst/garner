@@ -28,10 +28,9 @@ losing anything.
 
 ## 2. Upload from the pipeline
 
-Two ways work equally: the `garner` CLI, or plain `curl` against the API.
-
-**With the CLI.** Every garner release carries a static binary,
-`garner_<version>_linux_amd64`, for CI images without a package manager:
+Upload with the `garner` CLI. CI jobs can run it from garner's container
+image, `ghcr.io/avesst/garner`, or download it: every release carries a
+static binary, `garner_<version>_linux_amd64`.
 
 ```sh
 garner upload --suite stable dist/*.deb
@@ -46,47 +45,52 @@ The CLI sends each file in its own request, in the order given, and
 carries on after a failure. It prints one line per file and exits 1 if
 any file failed. See [when some files fail](#when-some-files-fail).
 
-**With curl,** one request per file:
-
-```sh
-curl -fsS -u "$GARNER_TOKEN" -T dist/tool_1.4.0_amd64.deb \
-    "$GARNER_URL/api/v1/upload?suite=stable"
-```
-
-`-u` takes the `name:secret` form of the token as it is.
-
 Without `--suite` or `--release`, a package goes into `stable`, or the
 first configured suite or release when there is no `stable`. To publish one
 package into several suites, upload it once per suite.
 
 ### GitHub Actions
 
+Run the image as a step:
+
 ```yaml
 - name: Upload to garner
   if: startsWith(github.ref, 'refs/tags/v')
+  uses: docker://ghcr.io/avesst/garner:0.3
   env:
     GARNER_URL: https://pkg.example.com
     GARNER_TOKEN: ${{ secrets.GARNER_TOKEN }}
-  run: |
-    for f in dist/*.deb; do
-      curl -fsS -u "$GARNER_TOKEN" -T "$f" "$GARNER_URL/api/v1/upload?suite=stable"
-    done
+  with:
+    entrypoint: bash
+    args: -c "garner upload --suite stable dist/*.deb"
 ```
+
+The step runs in the workspace. `args` reaches the entrypoint without a
+shell, so `bash -c` is there to expand `dist/*.deb`; for named files,
+`args: upload --suite stable dist/tool_1.4.0_amd64.deb` with the default
+entrypoint does. The image runs as UID 999, so the files must be readable
+by others, as a checkout and a normal build leave them. Don't use the
+image as the job's `container:`: `actions/checkout` needs Node.js and tar
+in it.
 
 The runner must reach garner, so this usually means a self-hosted runner
 inside your network.
 
 ### GitLab CI
 
+Run the job in the image. Its entrypoint is `garner`, so clear it for
+GitLab to run the script:
+
 ```yaml
 upload:
   stage: deploy
   rules:
     - if: $CI_COMMIT_TAG
+  image:
+    name: ghcr.io/avesst/garner:0.3
+    entrypoint: [""]
   script:
-    - for f in dist/*.deb; do
-        curl -fsS -u "$GARNER_TOKEN" -T "$f" "$GARNER_URL/api/v1/upload?suite=stable";
-      done
+    - garner upload --suite stable dist/*.deb
 ```
 
 Set `GARNER_URL`, and `GARNER_TOKEN` as a masked variable, in the
@@ -94,8 +98,29 @@ project's or group's CI/CD settings.
 
 ### Forgejo Actions
 
-The GitHub Actions step works unchanged, with the secret set in the
-repository's or organization's Actions settings.
+The GitHub Actions step works unchanged when the runner can start
+containers, with the secret set in the repository's or organization's
+Actions settings. Where it cannot, download the binary in the step
+instead:
+
+```sh
+curl -fsSL -o garner https://github.com/avesst/garner/releases/download/v0.3.0/garner_0.3.0_linux_amd64
+chmod +x garner
+./garner upload --suite stable dist/*.deb
+```
+
+### Without the CLI
+
+The upload is one HTTP request per file, so `curl` works where neither
+the image nor the binary does:
+
+```sh
+curl -fsS -u "$GARNER_TOKEN" -T dist/tool_1.4.0_amd64.deb \
+    "$GARNER_URL/api/v1/upload?suite=stable"
+```
+
+`-u` takes the `name:secret` form of the token as it is. See the
+[HTTP API](../reference/api.md).
 
 ## 3. Check the result
 

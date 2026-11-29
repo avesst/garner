@@ -8,6 +8,10 @@ port; [Next steps](#next-steps) covers HTTPS, sync and images.
 
 ## 1. Install garner
 
+To run garner as a container instead, follow the
+[README](../README.md#run-the-container-image) for this step and the
+next two, then continue at step 4.
+
 Download the latest `.deb` from the GitHub releases and check it:
 
 ```sh
