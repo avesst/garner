@@ -1217,11 +1217,14 @@ Whether its database is PostgreSQL is open (section 16).
   work directory per release and architecture with hardlinks into the pool.
   On NFS every file touched costs round trips, so the cost grows with the
   number of packages. With 536 real packages on NFSv4.2 over 1 Gbit, a
-  publish made about 15,000 NFS operations and took 12.5 s, against 1.2 s on
-  local disk: about 23 ms per package, which would reach minutes at a few
-  thousand packages. To investigate: render on local disk and copy only the
-  finished metadata into storage, with createrepo_c reaching the pool
-  through symlinks instead of hardlinks.
+  publish took 5.5–5.9 s with warm caches and 8.6–8.8 s with cold ones,
+  against 1.2 s on local disk, and made 8,000–15,000 NFS operations. Of its
+  NFS time, the rpm work directories took 38%, createrepo_c reading through
+  them 38%, and writing and syncing the snapshot 18%. To investigate:
+  render on local disk and copy only the finished metadata into storage,
+  with createrepo_c reaching the pool through symlinks instead of
+  hardlinks. That moves the work directories and the snapshot writes off
+  NFS; createrepo_c still reads each rpm header there.
 
 ### Migration from SQLite to PostgreSQL
 
