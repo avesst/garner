@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -194,5 +195,50 @@ func TestSweepTemp(t *testing.T) {
 	}
 	if n, _, err := sweepTemp(filepath.Join(root, "missing"), now); n != 0 || err != nil {
 		t.Errorf("missing root: %d, %v", n, err)
+	}
+}
+
+// sweep removes the directories it leaves empty, and only tries those: on
+// NFS each failed attempt on a directory that still holds files is a round
+// trip, and the pool has one directory per package.
+func TestSweepRemovesOnlyEmptyDirectories(t *testing.T) {
+	root := t.TempDir()
+	for _, rel := range []string{"a/x/gone", "a/y/kept", "b/gone1", "b/sub/gone2", "c/kept"} {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(root, "d", "empty"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var tried []string
+	removeDir = func(path string) error {
+		rel, _ := filepath.Rel(root, path)
+		tried = append(tried, rel)
+		return os.Remove(path)
+	}
+	t.Cleanup(func() { removeDir = os.Remove })
+
+	n, _, err := sweep(root, func(path string, d fs.DirEntry) bool { return strings.Contains(d.Name(), "gone") })
+	if err != nil || n != 3 {
+		t.Fatalf("sweep = %d, %v; want 3 removed", n, err)
+	}
+	want := []string{"d/empty", "d", "b/sub", "b", "a/x"}
+	if !slices.Equal(tried, want) {
+		t.Errorf("tried to remove %v, want %v", tried, want)
+	}
+	for _, rel := range []string{"a/y/kept", "c/kept"} {
+		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
+			t.Errorf("%s: %v", rel, err)
+		}
+	}
+	for _, rel := range []string{"a/x", "b", "d"} {
+		if _, err := os.Stat(filepath.Join(root, rel)); !os.IsNotExist(err) {
+			t.Errorf("%s still exists: %v", rel, err)
+		}
 	}
 }

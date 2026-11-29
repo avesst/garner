@@ -227,8 +227,12 @@ func (p *Publisher) removeBlob(ctx context.Context, sha string) (bool, error) {
 	return removed && err == nil, err
 }
 
-// removeAll is os.RemoveAll; tests replace it to simulate a file in use.
-var removeAll = os.RemoveAll
+// removeAll and removeDir are os.RemoveAll and os.Remove; tests replace
+// them to simulate a file in use or to see which directories GC tries.
+var (
+	removeAll = os.RemoveAll
+	removeDir = os.Remove
+)
 
 // removeUnlessInUse removes path, or reports true when a file in it is
 // still open over NFS. An NFS client keeps a deleted file that is still open
@@ -247,9 +251,12 @@ func removeUnlessInUse(path string) (bool, error) {
 
 // sweep removes the regular files below root for which remove returns
 // true, then the directories left empty, and reports how many it removed
-// and how many were in use. A missing root is not an error.
+// and how many were in use. A missing root is not an error. It counts what
+// stays in each directory and tries only those left empty: on NFS each
+// failed attempt is a round trip, and the pool has a directory per package.
 func sweep(root string, remove func(path string, d fs.DirEntry) bool) (n, inUse int, err error) {
 	var dirs []string
+	kept := map[string]int{} // entries left in each directory
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if os.IsNotExist(err) && path == root {
@@ -257,10 +264,12 @@ func sweep(root string, remove func(path string, d fs.DirEntry) bool) (n, inUse 
 			}
 			return err
 		}
+		if path == root {
+			return nil
+		}
 		if d.IsDir() {
-			if path != root {
-				dirs = append(dirs, path)
-			}
+			dirs = append(dirs, path)
+			kept[filepath.Dir(path)]++
 			return nil
 		}
 		if remove(path, d) {
@@ -268,16 +277,20 @@ func sweep(root string, remove func(path string, d fs.DirEntry) bool) (n, inUse 
 			if err != nil {
 				return err
 			}
-			if busy {
-				inUse++
-			} else {
+			if !busy {
 				n++
+				return nil
 			}
+			inUse++
 		}
+		kept[filepath.Dir(path)]++
 		return nil
 	})
+	// Children come after their parent in the walk.
 	for i := len(dirs) - 1; i >= 0; i-- {
-		os.Remove(dirs[i]) // fails, harmlessly, unless empty
+		if kept[dirs[i]] == 0 && removeDir(dirs[i]) == nil {
+			kept[filepath.Dir(dirs[i])]--
+		}
 	}
 	return n, inUse, err
 }
