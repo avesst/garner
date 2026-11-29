@@ -23,9 +23,12 @@ jobs:
           # Latest patch release of the go.mod version, not its .0.
           go-version: "1.26"
           check-latest: true
-      # The image has dpkg and gpg; rpm is added so that no comparison
-      # against a real tool is skipped.
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends just rpm
+      # The image has dpkg and gpg; rpm and createrepo-c are added so that
+      # no comparison against a real tool is skipped. Ubuntu 24.04's
+      # createrepo_c (0.17) is the oldest garner supports; e2e runs 1.x.
+      - run: >-
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends
+          just rpm createrepo-c
       - run: just check
       - name: Fail on tests skipped for a missing tool
         run: |

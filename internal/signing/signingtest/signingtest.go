@@ -40,10 +40,14 @@ func export(t *testing.T, dir, pass, primaryUsage, subUsage, primaryExpiry, subE
 	if err != nil {
 		t.Skip("gpg not installed")
 	}
-	home := filepath.Join(dir, "gnupg-offline")
-	if err := os.Mkdir(home, 0o700); err != nil {
+	// Without /run/user/<uid>, as root in a container, gpg-agent puts its
+	// sockets in the home, and a t.TempDir path can pass the 108-byte
+	// socket path limit.
+	home, err := os.MkdirTemp("", "gpg-")
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { os.RemoveAll(home) })
 	run := func(args ...string) string {
 		t.Helper()
 		base := []string{"--homedir", home, "--batch", "--pinentry-mode", "loopback", "--passphrase", pass}
