@@ -55,8 +55,6 @@ Deb first, end to end, then rpm. Each slice ends in something that runs.
   on one storage directory. A garner crash at each step of a publish and
   an NFS server reboot or reset during one recovered without a hand
   (2026-11-28).
-- The container image as published by a release: the push to ghcr.io,
-  and a registry source syncing it from there.
 
 ## Verified on a test host
 
@@ -316,6 +314,12 @@ dnf and skopeo clients, the container recreated on the same volume,
 `/tmp` on tmpfs (rpm re-signing included), an upgrade to another image,
 and the Compose health check. A user other than the volume's owner exits
 with `permission denied`.
+
+The v0.3.0 release pushed the image as `0.3.0`, `0.3` and `latest`, one
+digest; it pulls without a login. A production instance synced it with
+the README's registry source (all three tags, owner `source:garner-image`)
+and served it, and after its own upgrade to 0.3.0 from the `.deb`,
+`garner verify` found no problems.
 
 ## Decisions to make when their slice arrives
 
