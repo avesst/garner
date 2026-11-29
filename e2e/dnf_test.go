@@ -22,7 +22,7 @@ import (
 	"github.com/avesst/garner/internal/publish"
 )
 
-// imageTag is the garner image built from the repository's Dockerfile.
+// imageTag is the garner image built from the repository's Containerfile.
 const imageTag = "garner:e2e"
 
 // containerEnv runs garner from its container image, which carries
@@ -39,7 +39,7 @@ type containerEnv struct {
 
 func buildImage(t *testing.T) {
 	t.Helper()
-	cmd := exec.Command("docker", "build", "-q", "-t", imageTag, "..")
+	cmd := exec.Command("docker", "build", "-q", "-f", "../Containerfile", "-t", imageTag, "..")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("docker build: %v\n%s", err, out)
 	}
