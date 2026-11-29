@@ -192,7 +192,7 @@ file as root and passes the keys to its verifier itself.
   never needs `..` in a path.
 - `repomd.xml` is signed (`repomd.xml.asc`). Packages are re-signed with the
   repository key (section 9).
-- Metadata file names carry their hash (`<sha256>-primary.xml.zst`). Each
+- Metadata file names carry their hash (`<sha256>-primary.xml.gz`). Each
   snapshot's `repodata/` also holds the metadata files of recent earlier
   snapshots (section 9), so a client that read the previous `repomd.xml` can
   finish its update after a publish.

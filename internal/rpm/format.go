@@ -307,7 +307,7 @@ func (f *Format) renderRepo(ctx context.Context, r *format.RenderRequest, rel, a
 		return err
 	}
 	args := []string{"--quiet", "--no-database", "--unique-md-filenames",
-		"--general-compress-type=zstd", "--outputdir", out}
+		"--general-compress-type=gz", "--outputdir", out}
 	if cache != "" {
 		args = append(args, "--cachedir", cache)
 	}

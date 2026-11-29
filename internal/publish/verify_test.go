@@ -2,7 +2,9 @@ package publish
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -265,10 +267,10 @@ func TestVerifyRPM(t *testing.T) {
 			os.Remove(filepath.Join(repodata(f, id), "repomd.xml.asc"))
 		}, "signature"},
 		{"primary changed", func(t *testing.T, f *fixture, id string) {
-			matches, _ := filepath.Glob(filepath.Join(repodata(f, id), "*-primary.xml.zst"))
+			matches, _ := filepath.Glob(filepath.Join(repodata(f, id), "*-primary.xml.gz"))
 			for _, m := range matches {
 				os.Remove(m)
-				os.WriteFile(m, []byte("not zstd"), 0o644)
+				os.WriteFile(m, []byte("not gzip"), 0o644)
 			}
 		}, "repodata"},
 		{"pool file missing", func(t *testing.T, f *fixture, id string) {
@@ -332,13 +334,22 @@ func TestRPMMultilib(t *testing.T) {
 	rel := filepath.Join(f.root, "snapshots", cur.ID, "rpm", "stable")
 	// The current primary, not one carried over as history.
 	md, _ := os.ReadFile(filepath.Join(rel, "x86_64", "repodata", "repomd.xml"))
-	m := regexp.MustCompile(`href="(repodata/[^"]*-primary\.xml\.zst)"`).FindSubmatch(md)
+	m := regexp.MustCompile(`href="(repodata/[^"]*-primary\.xml\.gz)"`).FindSubmatch(md)
 	if m == nil {
 		t.Fatalf("no primary in repomd.xml:\n%s", md)
 	}
-	out, err := exec.Command("zstd", "-dc", filepath.Join(rel, "x86_64", string(m[1]))).Output()
+	gz, err := os.Open(filepath.Join(rel, "x86_64", string(m[1])))
 	if err != nil {
-		t.Skipf("zstd: %v", err)
+		t.Fatal(err)
+	}
+	defer gz.Close()
+	zr, err := gzip.NewReader(gz)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
 	}
 	for _, want := range []string{"<arch>x86_64</arch>", "<arch>i686</arch>", "<arch>noarch</arch>"} {
 		if !strings.Contains(string(out), want) {

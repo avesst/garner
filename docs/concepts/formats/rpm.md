@@ -65,7 +65,7 @@ after a key change. See [signing](../signing.md#re-signing-rpm-packages).
 
 ```
 /rpm/<release>/<arch>/repodata/repomd.xml, repomd.xml.asc
-/rpm/<release>/<arch>/repodata/<sha256>-primary.xml.zst, ...
+/rpm/<release>/<arch>/repodata/<sha256>-primary.xml.gz, ...
 /rpm/<release>/<arch>/pool/<prefix>/<hash>/<file>.rpm
 ```
 
