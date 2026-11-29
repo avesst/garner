@@ -250,15 +250,15 @@ rpm support needs `createrepo_c`, `rpmsign`, `gpg`, `gpg-agent` and `gpgconf`
 on `PATH`.
 The packages recommend them, so apt and dnf install them by default. If you
 install without recommended packages (`--no-install-recommends`, or dnf with
-`install_weak_deps=False`), install the tools yourself or remove `formats.rpm`
-from the configuration; otherwise garner refuses to start.
+`install_weak_deps=False`), install the tools yourself or leave `formats.rpm`
+out of the configuration; otherwise garner refuses to start.
 
 ### Configure and start
 
 The package does not enable the service, because garner needs a
 configuration and a signing key first. In `/etc/garner/garner.yaml`, set
-`server.public_url` to the URL clients use. Each format under `formats` is
-enabled; remove the one you don't need. With `rpm` present and
+`server.public_url` to the URL clients use, and uncomment the formats to
+serve under `formats`; none is enabled until you do. With `rpm` enabled and
 its tools missing, garner refuses to start. Then:
 
 ```sh
@@ -280,8 +280,9 @@ Each release is also published as `ghcr.io/avesst/garner`, tagged with
 its version (`0.3.0`), its minor version (`0.3`) and `latest`. The image
 holds garner and the tools rpm support needs, runs as UID and GID 999, and
 keeps its data in the volume `/var/lib/garner`. Start from the packaged
-configuration, set `server.public_url`, and keep `storage.path` and the
-database in `/var/lib/garner`, as that file does:
+configuration, set `server.public_url`, uncomment the formats to serve,
+and keep `storage.path` and the database in `/var/lib/garner`, as that
+file does:
 
 ```sh
 curl -fsSL -o garner.yaml https://raw.githubusercontent.com/avesst/garner/main/packaging/garner.yaml

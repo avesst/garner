@@ -40,6 +40,8 @@ test "$(stat -c '%%U:%%G %%a' /var/lib/garner)" = "garner:garner 750"
 grep -q '^ExecStart=/usr/bin/garner serve --config /etc/garner/garner.yaml$' /usr/lib/systemd/system/garner.service
 test -f /usr/lib/sysusers.d/garner.conf
 test -f /usr/lib/tmpfiles.d/garner.conf
+garner config validate /etc/garner/garner.yaml 2>&1 | grep -qF 'no package format is configured'
+sed -i 's/^  # deb: {}$/  deb: {}/' /etc/garner/garner.yaml
 garner config validate /etc/garner/garner.yaml
 echo '# local edit' >> /etc/garner/garner.yaml
 `, version)

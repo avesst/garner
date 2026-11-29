@@ -1,5 +1,6 @@
 # garner, installed by the garner package. Before the first start:
-# 1. Set server.public_url in /etc/garner/garner.yaml.
+# 1. Set server.public_url in /etc/garner/garner.yaml and enable the
+#    formats to serve under formats.
 # 2. Run init as the garner user; it prints the admin token:
 #      sudo -u garner garner init
 # 3. systemctl enable --now garner

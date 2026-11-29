@@ -33,7 +33,7 @@ Open `/etc/garner/garner.yaml`. For this tutorial, change two things:
 
 - set `server.public_url` to the address other hosts reach this one on,
   for example `http://garner.example.lan:8080`;
-- delete `rpm` under `formats`, so only the apt repository is served.
+- uncomment `deb: {}` under `formats`, so garner serves an apt repository.
 
 Then check the file:
 
