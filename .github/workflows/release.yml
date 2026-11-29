@@ -2,8 +2,9 @@ name: release
 
 # A semver tag (v1.2.3, v1.3.0-rc.1) builds the .deb and .rpm, installs
 # them in containers, and publishes them with SHA256SUMS as a GitHub
-# release; a tag with a pre-release suffix gives a pre-release. Other
-# tags starting with v are ignored.
+# release, then pushes the container image to ghcr.io; a tag with a
+# pre-release suffix gives a pre-release. Other tags starting with v are
+# ignored.
 on:
   push:
     tags: ["v*"]
@@ -38,6 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write # the release
+      packages: write # the container image
     steps:
       - uses: actions/checkout@v5
         with:
@@ -60,7 +62,9 @@ jobs:
         with:
           go-version: "1.26"
           check-latest: true
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends just rpm
+      - run: >-
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends
+          just rpm createrepo-c
       - run: just check
       # Build and test the packages before anything is published.
       - uses: goreleaser/goreleaser-action@v7
@@ -68,6 +72,21 @@ jobs:
           version: v2.19.0
           args: release --clean --skip=publish --release-notes ${{ env.RELEASE_NOTES }}
       - run: GARNER_PACKAGES="$PWD/dist" go test -tags e2e -count=1 -v -run TestPackages ./e2e
+      # The image is built and tried before anything is published, and
+      # pushed last, so a failure leaves no release without its image.
+      # Docker tags cannot hold "+", so build metadata gets "_".
+      - name: Build the container image
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          v=${TAG#v}
+          image="ghcr.io/$GITHUB_REPOSITORY:$(printf %s "$v" | tr + _)"
+          docker build -f Containerfile --build-arg VERSION="$v" \
+            --label org.opencontainers.image.version="$v" -t "$image" .
+          docker run --rm "$image" --version | grep -qxF "garner $v"
+          docker run --rm --entrypoint sh "$image" -c \
+            'createrepo_c --version && rpmsign --version && gpg --version && gpgconf --list-dirs agent-socket' >/dev/null
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
       # The same build again, now published: the builds are reproducible.
       - uses: goreleaser/goreleaser-action@v7
         with:
@@ -75,3 +94,22 @@ jobs:
           args: release --clean --release-notes ${{ env.RELEASE_NOTES }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # A release also moves the minor version's tag and latest; a
+      # pre-release only gets its own.
+      - name: Push the container image
+        env:
+          TAG: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s\n' "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          v=${TAG#v}
+          case $v in
+          *-* | *+*) ;;
+          *)
+            for t in "${v%.*}" latest; do
+              docker tag "$IMAGE" "ghcr.io/$GITHUB_REPOSITORY:$t"
+              docker push "ghcr.io/$GITHUB_REPOSITORY:$t"
+            done
+            ;;
+          esac
