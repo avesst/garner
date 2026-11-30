@@ -487,7 +487,10 @@ for a registry.
 The upstream's base URL.
 Must be
 .BR https ,
-because tokens are sent to it.
+because tokens are sent to it, and must not hold credentials; use
+.B token_env
+or
+.BR token_file .
 For a forge, required except for
 .BR github ,
 where empty means github.com; set it to use GitHub Enterprise Server.

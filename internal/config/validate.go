@@ -275,6 +275,11 @@ func (c *Config) validateUpstreams(p *problems) map[string]string {
 				p.add(up+".url", "must be an absolute https URL, got %q", redactURL(u.URL))
 			}
 		}
+		// A password in the URL would reach error messages and the status
+		// API; credentials belong in token_env or token_file.
+		if v, err := url.Parse(u.URL); err == nil && v.User != nil {
+			p.add(up+".url", "must not hold credentials; use token_env or token_file (and username for oci)")
+		}
 		if u.TokenEnv != "" && u.TokenFile != "" {
 			p.add(up, "set token_env or token_file, not both")
 		}

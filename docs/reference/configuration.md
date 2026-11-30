@@ -179,7 +179,7 @@ registries for images. There are none by default.
 |---|---|---|---|
 | `name` | name, **required** | none | Name that sources refer to. Lowercase letters, digits, `_` and `-`; must start with a letter or digit; unique. |
 | `type` | **required** | none | `github`, `forgejo`, `gitea` (an alias of `forgejo`) or `gitlab` for a forge, `oci` for a registry. |
-| `url` | https URL | empty | The upstream's base URL. Must be `https`, because tokens are sent to it. For a forge, required except for `github`, where empty means github.com; set it to use GitHub Enterprise Server. For `oci`, required and without a path, such as `https://ghcr.io` or, for Docker Hub, `https://registry-1.docker.io`. |
+| `url` | https URL | empty | The upstream's base URL. Must be `https`, because tokens are sent to it, and must not hold credentials; use `token_env` or `token_file`. For a forge, required except for `github`, where empty means github.com; set it to use GitHub Enterprise Server. For `oci`, required and without a path, such as `https://ghcr.io` or, for Docker Hub, `https://registry-1.docker.io`. |
 | `token_env` | variable name | empty | Environment variable holding the API token, or a registry's password or token. |
 | `token_file` | path | empty | File holding the token; surrounding whitespace is trimmed. Set `token_env` or `token_file`, not both. With neither, requests are unauthenticated and registries are pulled from anonymously. |
 | `username` | string | empty | `oci` only: user name sent with the token. Needs `token_env` or `token_file`. |
