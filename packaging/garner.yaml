@@ -1,6 +1,6 @@
-# garner configuration. Set public_url to the URL clients use, then run
-# garner init (see the systemd unit for how). Every option is described
-# in garner.yaml(5).
+# garner configuration. Set public_url to the URL clients use, enable at
+# least one format under formats, then run garner init (see the systemd
+# unit for how). Every option is described in garner.yaml(5).
 
 server:
   listen: ":8080"
