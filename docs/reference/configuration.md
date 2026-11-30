@@ -170,62 +170,50 @@ applies to uploaded packages.
 | `prereleases` | bool | `false` | Sync pre-releases too. Drafts are never synced. |
 | `min_release_age` | duration | `0s` | How old a synced release and its assets must be before garner processes it, so a compromised release has time to be noticed and pulled first. `0s` turns the wait off. Must not be negative. See [Minimum release age](#minimum-release-age). |
 
-## `forges`
+## `upstreams`
 
-A list of forges that sources sync from. There are none by default.
+A list of the places sources sync from: forges for releases, OCI
+registries for images. There are none by default.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `name` | name, **required** | none | Name that sources refer to. Lowercase letters, digits, `_` and `-`; must start with a letter or digit; unique. |
-| `type` | **required** | none | `github`, `forgejo`, `gitea` (an alias of `forgejo`) or `gitlab`. |
-| `url` | https URL | empty | The forge's base URL. Required except for `github`, where empty means github.com; set it to use GitHub Enterprise Server. Must be `https`, because tokens are sent to it. |
-| `token_env` | variable name | empty | Environment variable holding the API token. |
-| `token_file` | path | empty | File holding the API token; surrounding whitespace is trimmed. Set `token_env` or `token_file`, not both. With neither, requests are unauthenticated. |
-| `ca_file` | path | empty | PEM file with the CA certificates that sign the forge's TLS certificate. TLS verification can't be turned off. |
-| `max_concurrent` | integer | `4` | Most requests in flight to this forge at once. Must be at least 1. |
-| `proxy` | URL | empty | Proxy for this forge's requests: an `http`, `https` or `socks5` URL. When empty, `HTTPS_PROXY` and `NO_PROXY` from the environment apply. |
+| `type` | **required** | none | `github`, `forgejo`, `gitea` (an alias of `forgejo`) or `gitlab` for a forge, `oci` for a registry. |
+| `url` | https URL | empty | The upstream's base URL. Must be `https`, because tokens are sent to it. For a forge, required except for `github`, where empty means github.com; set it to use GitHub Enterprise Server. For `oci`, required and without a path, such as `https://ghcr.io` or, for Docker Hub, `https://registry-1.docker.io`. |
+| `token_env` | variable name | empty | Environment variable holding the API token, or a registry's password or token. |
+| `token_file` | path | empty | File holding the token; surrounding whitespace is trimmed. Set `token_env` or `token_file`, not both. With neither, requests are unauthenticated and registries are pulled from anonymously. |
+| `username` | string | empty | `oci` only: user name sent with the token. Needs `token_env` or `token_file`. |
+| `auth_hosts` | list of hosts | `[]` | `oci` only: hosts besides the registry's own that may receive the credentials as token endpoints: `auth.docker.io` for Docker Hub, the GitLab host for a GitLab registry. ghcr.io needs none. |
+| `ca_file` | path | empty | PEM file with the CA certificates that sign the upstream's TLS certificate. TLS verification can't be turned off. |
+| `max_concurrent` | integer | `4` | Most requests in flight to this upstream at once. Must be at least 1. |
+| `proxy` | URL | empty | Proxy for this upstream's requests: an `http`, `https` or `socks5` URL. When empty, `HTTPS_PROXY` and `NO_PROXY` from the environment apply. |
 
-The token is sent only to the forge's own scheme, host and port. Asset links
-that point elsewhere are fetched without it.
-For a private repository, set `url` to the address the forge puts in its
-asset links (Forgejo's `ROOT_URL`, GitLab's `external_url`); otherwise the
-downloads fail without the token and are retried on every poll.
+A forge's token is sent only to the forge's own scheme, host and port.
+Asset links that point elsewhere are fetched without it. For a private
+repository, set `url` to the address the forge puts in its asset links
+(Forgejo's `ROOT_URL`, GitLab's `external_url`); otherwise the downloads
+fail without the token and are retried on every poll.
 
-## `registries`
-
-A list of OCI registries that registry sources sync images from. There are
-none by default.
-
-| Key | Type | Default | Description |
-|---|---|---|---|
-| `name` | name, **required** | none | Name that sources refer to. Same rules as forge names. |
-| `url` | https URL, **required** | none | The registry's address without a path, such as `https://ghcr.io` or, for Docker Hub, `https://registry-1.docker.io`. Must be `https`. |
-| `username` | string | empty | User name sent with the token. Needs `token_env` or `token_file`. |
-| `token_env` | variable name | empty | Environment variable holding the password or token. |
-| `token_file` | path | empty | File holding the password or token; surrounding whitespace is trimmed. Set `token_env` or `token_file`, not both. With neither, garner pulls anonymously. |
-| `auth_hosts` | list of hosts | `[]` | Hosts besides the registry's own that may receive the credentials as token endpoints: `auth.docker.io` for Docker Hub, the GitLab host for a GitLab registry. ghcr.io needs none. |
-| `ca_file` | path | empty | As for forges. |
-| `max_concurrent` | integer | `4` | As for forges. |
-| `proxy` | URL | empty | As for forges. |
-
-Credentials go only to the registry's host and to a token endpoint on it or
-in `auth_hosts`. A registry that names another token endpoint gets an
+A registry's credentials go only to its host and to a token endpoint on it
+or in `auth_hosts`. A registry that names another token endpoint gets an
 error, not the credentials. Blob downloads redirected to other hosts, as
 ghcr.io and Docker Hub do to their CDNs, are fetched without credentials.
 Docker Hub limits anonymous pulls per address, so give a Docker Hub
-registry credentials.
+upstream credentials.
 
 ## `sources`
 
-A list of places to sync from. There are none by default. A forge source
-is one repository (`repo`), a GitHub or Forgejo organization (`org`), or a
-GitLab group (`group`); set exactly one of the three. A registry source is
-one image of a registry; see [Registry sources](#registry-sources).
+A list of places to sync from. There are none by default. Each source
+names an upstream, and its type decides which keys apply. A forge source,
+on a forge upstream, is one repository (`repo`), a GitHub or Forgejo
+organization (`org`), or a GitLab group (`group`); set exactly one of the
+three. A registry source, on an `oci` upstream, is one image; see
+[Registry sources](#registry-sources).
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `name` | name, **required** | none | Unique name, used in logs, metrics, status and `garner sync <name>`. Same rules as forge names. |
-| `forge` | forge name, **required** | none | The `forges[].name` to sync from. |
+| `name` | name, **required** | none | Unique name, used in logs, metrics, status and `garner sync <name>`. Same rules as upstream names. |
+| `upstream` | upstream name, **required** | none | The `upstreams[].name` to sync from. |
 | `repo` | `owner/name` | empty | A single repository. GitLab paths may have more parts (`group/sub/project`). |
 | `org` | name | empty | A GitHub or Forgejo organization; every repository in it is synced. New repositories are picked up on the next poll. |
 | `group` | path | empty | A GitLab group, synced like `org`. Projects shared into the group from other namespaces are not synced. |
@@ -252,11 +240,10 @@ every release published since then.
 
 ### Registry sources
 
-A registry source sets `registry` in place of `forge`:
+A registry source names an `oci` upstream and sets these keys:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `registry` | registry name, **required** | none | The `registries[].name` to sync from. |
 | `image` | image name, **required** | none | The image's path on the registry, such as `avesst/tool` or, on Docker Hub, `library/alpine`. |
 | `tags` | list of globs, **required** | none | Tags to sync. Every matching tag is synced on the first run, so keep them narrow (`v*`, `latest`). |
 | `as` | image name | `image` | The name the image is served under. |
@@ -378,7 +365,7 @@ active until you restart:
 - adding or removing a format under `formats`
 
 A reload restarts only the sources whose effective settings changed,
-including inherited defaults and their forge's or registry's settings. The others keep
+including inherited defaults and their upstream's settings. The others keep
 their schedule.
 
 ## Example
@@ -401,7 +388,7 @@ formats:
   rpm:
     releases: [stable, el9]
 
-forges:
+upstreams:
   - name: forgejo
     type: forgejo
     url: https://git.example.com
@@ -409,7 +396,7 @@ forges:
 
 sources:
   - name: tool
-    forge: forgejo
+    upstream: forgejo
     repo: platform/tool
     owns: ["tool", "tool-*"]
     assets:
@@ -422,7 +409,7 @@ sources:
         release: stable
 
   - name: platform
-    forge: forgejo
+    upstream: forgejo
     org: platform
     exclude: ["legacy-*", "*-musl*"]
     approval: manual

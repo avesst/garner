@@ -40,7 +40,7 @@ type Manager struct {
 	TmpDir   string
 	Log      *slog.Logger
 	// NewClient creates forge clients; tests replace it.
-	NewClient func(config.Forge) (forge.Client, error)
+	NewClient func(config.Upstream) (forge.Client, error)
 	// MaxStartDelay bounds the random delay before a new loop's first
 	// poll (default 30 s), so many sources do not poll at once.
 	MaxStartDelay time.Duration
@@ -105,8 +105,7 @@ type worker struct {
 type workerKey struct {
 	Source   config.Source
 	Settings config.Settings
-	Forge    config.Forge
-	Registry config.Registry
+	Upstream config.Upstream
 }
 
 // RegisterMetrics adds the sync metrics of section 13.
@@ -124,8 +123,8 @@ func (m *Manager) RegisterMetrics(r *metrics.Registry) {
 		}
 		for name, c := range m.clients {
 			if n := c.RateLimitRemaining(); n >= 0 {
-				emit("garner_forge_ratelimit_remaining", "Remaining API quota reported by the forge.",
-					map[string]string{"forge": name}, float64(n))
+				emit("garner_upstream_ratelimit_remaining", "Remaining API quota reported by the upstream.",
+					map[string]string{"upstream": name}, float64(n))
 			}
 		}
 	})
@@ -149,14 +148,14 @@ func (m *Manager) Start(ctx context.Context) error {
 }
 
 // Restart applies the current configuration after a reload. Forge
-// clients are rebuilt, so rotated tokens take effect. Sources whose
+// upstreams' clients are rebuilt, so rotated tokens take effect. Sources whose
 // settings are unchanged keep their loop and schedule; new and changed
 // sources get a new loop, removed ones are stopped. It does not wait for
 // running syncs: a cancelled sync stops at its next step and its release
 // stays unseen, so the next run retries it.
 //
-// A forge whose client cannot be built does not stop the others: every
-// source still gets its loop, the forge's sources fail with the client
+// An upstream whose client cannot be built does not stop the others: every
+// source still gets its loop, the upstream's sources fail with the client
 // error on each run, and Restart returns the joined errors.
 func (m *Manager) Restart() error {
 	cfg := m.Config()
@@ -169,13 +168,16 @@ func (m *Manager) Restart() error {
 	}
 	clients := map[string]forge.Client{}
 	clientErrs := map[string]error{}
-	forges := map[string]config.Forge{}
+	upstreams := map[string]config.Upstream{}
 	var errs []error
-	for _, f := range cfg.Forges {
-		forges[f.Name] = f
+	for _, f := range cfg.Upstreams {
+		upstreams[f.Name] = f
+		if f.IsRegistry() {
+			continue // the image syncer builds registry clients
+		}
 		c, err := newClient(f)
 		if err != nil {
-			err = fmt.Errorf("forge %s: %w", f.Name, err)
+			err = fmt.Errorf("upstream %s: %w", f.Name, err)
 			clientErrs[f.Name] = err
 			errs = append(errs, err)
 			continue
@@ -194,14 +196,9 @@ func (m *Manager) Restart() error {
 	if m.workers == nil {
 		m.workers = map[string]*worker{}
 	}
-	registries := map[string]config.Registry{}
-	for _, r := range cfg.Registries {
-		registries[r.Name] = r
-	}
 	want := map[string]workerKey{}
 	for _, src := range cfg.Sources {
-		want[src.Name] = workerKey{Source: src, Settings: cfg.Settings(src), Forge: forges[src.Forge],
-			Registry: registries[src.Registry]}
+		want[src.Name] = workerKey{Source: src, Settings: cfg.Settings(src), Upstream: upstreams[src.Upstream]}
 	}
 	for name, w := range m.workers {
 		if k, ok := want[name]; !ok || !reflect.DeepEqual(k, w.key) {
@@ -261,7 +258,8 @@ func (m *Manager) Trigger(name string) error {
 // Status reports each configured source.
 func (m *Manager) Status(ctx context.Context) []server.SourceStatus {
 	var out []server.SourceStatus
-	for _, s := range m.Config().Sources {
+	cfg := m.Config()
+	for _, s := range cfg.Sources {
 		st, err := m.Store.SourceState(ctx, s.Name)
 		if err != nil {
 			continue
@@ -272,7 +270,7 @@ func (m *Manager) Status(ctx context.Context) []server.SourceStatus {
 		deferred := slices.Clone(m.deferred[s.Name])
 		m.mu.Unlock()
 		kind := server.KindForge
-		if s.IsRegistry() {
+		if cfg.IsRegistrySource(s) {
 			kind = server.KindRegistry
 		}
 		out = append(out, server.SourceStatus{Name: s.Name, Kind: kind, LastRun: st.LastRun,
@@ -325,7 +323,7 @@ func (m *Manager) loop(ctx context.Context, name string, trig chan struct{}) {
 		if !ok {
 			return
 		}
-		if !m.RunOnce(ctx, src) {
+		if !m.RunOnce(ctx, cfg, src) {
 			// A sync from the previous loop of this source is still
 			// running (a reload replaced the loop); try again soon.
 			timer.Reset(maxDelay)
@@ -348,16 +346,18 @@ func findSource(cfg *config.Config, name string) (config.Source, bool) {
 }
 
 // RunOnce syncs one source and records the outcome. It returns false,
-// without syncing, when a sync of the source is already running.
-func (m *Manager) RunOnce(ctx context.Context, src config.Source) bool {
+// without syncing, when a sync of the source is already running. cfg is
+// the configuration src was taken from, so the source and its upstream's
+// type come from one reload.
+func (m *Manager) RunOnce(ctx context.Context, cfg *config.Config, src config.Source) bool {
 	m.mu.Lock()
 	if m.running[src.Name] {
 		m.mu.Unlock()
 		return false
 	}
 	m.running[src.Name] = true
-	client := m.clients[src.Forge]
-	clientErr := m.clientErrs[src.Forge]
+	client := m.clients[src.Upstream]
+	clientErr := m.clientErrs[src.Upstream]
 	m.mu.Unlock()
 	defer func() {
 		m.mu.Lock()
@@ -372,7 +372,7 @@ func (m *Manager) RunOnce(ctx context.Context, src config.Source) bool {
 		return true
 	}
 	st.LastRun = store.Now()
-	run := &run{m: m, src: src, cfg: m.Config(), client: client, clientErr: clientErr, state: st, log: log,
+	run := &run{m: m, src: src, cfg: cfg, client: client, clientErr: clientErr, state: st, log: log,
 		wasDeferred: map[string]bool{}, deferredRepos: map[string]bool{}}
 	m.mu.Lock()
 	run.prevDeferred = slices.Clone(m.deferred[src.Name])
@@ -431,7 +431,7 @@ type run struct {
 }
 
 func (r *run) sync(ctx context.Context) error {
-	if r.src.IsRegistry() {
+	if r.cfg.IsRegistrySource(r.src) {
 		if r.m.Images == nil {
 			return fmt.Errorf("no format syncs images; add formats.oci")
 		}
@@ -449,7 +449,7 @@ func (r *run) sync(ctx context.Context) error {
 		if r.clientErr != nil {
 			return r.clientErr
 		}
-		return fmt.Errorf("unknown forge %q", r.src.Forge)
+		return fmt.Errorf("unknown upstream %q", r.src.Upstream)
 	}
 	repos, err := r.repos(ctx)
 	if err != nil {
@@ -542,7 +542,7 @@ func (r *run) syncRepo(ctx context.Context, repo string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	key := r.src.Forge + ":" + repo
+	key := r.src.Upstream + ":" + repo
 	// Pending releases are retried, so the listing must reach them, and
 	// must be fetched in full: an ETag stored before a release became
 	// pending can match again once that release is pulled, and "not

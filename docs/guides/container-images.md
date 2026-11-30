@@ -104,11 +104,12 @@ its pull command.
 
 ## Sync images from another registry
 
-To keep a copy of upstream images, add a registry and a source:
+To keep a copy of upstream images, add an `oci` upstream and a source:
 
 ```yaml
-registries:
+upstreams:
   - name: dockerhub
+    type: oci
     url: https://registry-1.docker.io
     auth_hosts: [auth.docker.io]
     username: example-bot
@@ -116,7 +117,7 @@ registries:
 
 sources:
   - name: alpine
-    registry: dockerhub
+    upstream: dockerhub
     image: library/alpine
     tags: ["3.22", "3.22.*"]
     as: mirror/alpine
@@ -130,8 +131,8 @@ restart; without a new credential, a reload is enough.
 
 Keep `tags` narrow: the first poll copies every matching tag, all
 platforms included. Docker Hub limits anonymous pulls, so give it
-credentials. See [registries](../concepts/registries.md) for how tags
-move and how `min_release_age` works for images.
+credentials. See [sources](../concepts/sources.md#which-tags-a-registry-source-takes)
+for how tags move and how `min_release_age` works for images.
 
 ## Remove an image or a tag
 
@@ -160,6 +161,6 @@ credentials.
 ## See also
 
 - [Container images](../concepts/formats/oci.md)
-- [Registries](../concepts/registries.md)
+- [Sources](../concepts/sources.md) and [upstreams](../concepts/upstreams.md)
 - Configuration: [`formats.oci`](../reference/configuration.md#formatsoci),
-  [`registries`](../reference/configuration.md#registries)
+  [`upstreams`](../reference/configuration.md#upstreams)

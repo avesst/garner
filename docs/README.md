@@ -26,8 +26,7 @@ registries. These pages explain how it works and how to run it.
 - [Publishing and snapshots](concepts/publishing.md)
 - [Retention and garbage collection](concepts/retention-gc.md)
 - [Signing](concepts/signing.md)
-- [Sources](concepts/sources.md), [forges](concepts/forges.md) and
-  [registries](concepts/registries.md)
+- [Sources](concepts/sources.md) and [upstreams](concepts/upstreams.md)
 - [Security and tokens](concepts/security.md)
 - [Storage](concepts/storage.md)
 - [Verification](concepts/verification.md)

@@ -87,7 +87,7 @@ type Client interface {
 }
 
 // New creates the client for a configured forge.
-func New(f config.Forge) (Client, error) {
+func New(f config.Upstream) (Client, error) {
 	h, err := newHTTP(f)
 	if err != nil {
 		return nil, err
@@ -130,7 +130,7 @@ type httpClient struct {
 	remaining chan int
 }
 
-func readToken(f config.Forge) (string, error) {
+func readToken(f config.Upstream) (string, error) {
 	switch {
 	case f.TokenEnv != "":
 		return os.Getenv(f.TokenEnv), nil
@@ -144,7 +144,7 @@ func readToken(f config.Forge) (string, error) {
 	return "", nil
 }
 
-func newHTTP(f config.Forge) (*httpClient, error) {
+func newHTTP(f config.Upstream) (*httpClient, error) {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = http.ProxyFromEnvironment
 	if f.Proxy != "" {

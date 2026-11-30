@@ -4,14 +4,14 @@ This guide sets up garner to publish the `.deb` and `.rpm` assets of
 releases on GitHub, GitLab or Forgejo by itself. For images from
 registries, see [container images](container-images.md#sync-images-from-another-registry).
 How sync works is in [sources](../concepts/sources.md) and
-[forges](../concepts/forges.md).
+[upstreams](../concepts/upstreams.md).
 
 ## 1. Add the forge
 
 In `/etc/garner/garner.yaml`:
 
 ```yaml
-forges:
+upstreams:
   - name: github
     type: github
     token_file: /run/credentials/garner.service/github
@@ -51,7 +51,7 @@ default suite and release:
 ```yaml
 sources:
   - name: tool
-    forge: github
+    upstream: github
     repo: example-org/tool
     owns: ["tool", "tool-*"]
 ```
@@ -83,7 +83,7 @@ downloaded. Every suite and release named must be configured in `formats.deb` or
 
 ```yaml
   - name: platform
-    forge: gitlab
+    upstream: gitlab
     group: platform
     include: ["svc-*"]
     exclude: ["svc-sandbox-*"]
@@ -159,7 +159,7 @@ garner sync tool
 
 ## See also
 
-- [Sources](../concepts/sources.md), [forges](../concepts/forges.md)
-- Configuration: [`forges`](../reference/configuration.md#forges),
+- [Sources](../concepts/sources.md), [upstreams](../concepts/upstreams.md)
+- Configuration: [`upstreams`](../reference/configuration.md#upstreams),
   [`sources`](../reference/configuration.md#sources),
   [asset rules](../reference/configuration.md#asset-rules)

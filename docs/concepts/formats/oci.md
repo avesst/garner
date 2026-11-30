@@ -2,8 +2,8 @@
 
 With `formats.oci`, garner is a container registry at `/v2/`.
 `docker`, `podman`, `skopeo`, `crane` and other OCI clients push to it and
-pull from it, and garner can copy selected images from other
-[registries](../registries.md).
+pull from it, and garner can copy selected images from other registries
+with [registry sources](../sources.md).
 
 ```yaml
 formats:
@@ -100,6 +100,6 @@ not yet published, are never served, and a push cannot refer to them.
 
 ## See also
 
-- [Registries](../registries.md): syncing images from other registries
+- [Sources](../sources.md): syncing images from other registries
 - [Container images guide](../../guides/container-images.md)
 - Configuration: [`formats.oci`](../../reference/configuration.md#formatsoci)

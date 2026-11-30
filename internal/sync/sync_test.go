@@ -164,8 +164,8 @@ func newFixture(t *testing.T, src config.Source) *fixture {
 	reg, _ := format.NewRegistry(deb.Format{})
 	cfg := config.Default()
 	cfg.Formats.Deb.Suites = []string{"stable", "noble"}
-	cfg.Forges = []config.Forge{{Name: "gh", Type: "github", MaxConcurrent: 1}}
-	src.Forge = "gh"
+	cfg.Upstreams = []config.Upstream{{Name: "gh", Type: "github", MaxConcurrent: 1}}
+	src.Upstream = "gh"
 	cfg.Sources = []config.Source{src}
 	f := &fixture{t: t, cfg: cfg, forge: &fakeForge{releases: map[string][]forge.Release{},
 		files: map[string][]byte{}, fail: map[string]bool{}}}
@@ -176,7 +176,7 @@ func newFixture(t *testing.T, src config.Source) *fixture {
 	f.m = &Manager{
 		Store: f.st, Formats: reg, Config: conf, TmpDir: dir, Log: log,
 		Ingester:  &ingest.Ingester{Store: f.st, Blobs: blobs, Formats: reg, Config: conf, TmpDir: dir, Log: log},
-		NewClient: func(config.Forge) (forge.Client, error) { return f.forge, nil },
+		NewClient: func(config.Upstream) (forge.Client, error) { return f.forge, nil },
 	}
 	// Start creates the clients; the poll loops are stopped at once so
 	// they cannot race the test's own RunOnce calls.
@@ -195,7 +195,7 @@ func (f *fixture) release(repo, id string, day int) *forge.Release {
 
 func (f *fixture) sync() *store.SourceState {
 	f.t.Helper()
-	f.m.RunOnce(context.Background(), f.cfg.Sources[0])
+	f.m.RunOnce(context.Background(), f.m.Config(), f.cfg.Sources[0])
 	st, err := f.st.SourceState(context.Background(), f.cfg.Sources[0].Name)
 	if err != nil {
 		f.t.Fatal(err)
@@ -515,7 +515,7 @@ func TestReloadRestartsOnlyChangedSources(t *testing.T) {
 	f := newFixture(t, config.Source{Name: "a", Repo: "org/a"})
 	f.m.MaxStartDelay = time.Millisecond
 	f.reload(func(c *config.Config) {
-		c.Sources = append(c.Sources, config.Source{Name: "b", Forge: "gh", Repo: "org/b"})
+		c.Sources = append(c.Sources, config.Source{Name: "b", Upstream: "gh", Repo: "org/b"})
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -528,7 +528,7 @@ func TestReloadRestartsOnlyChangedSources(t *testing.T) {
 	// Change b, add c, leave a alone.
 	f.reload(func(c *config.Config) {
 		c.Sources[1].Exclude = []string{"*-musl*"}
-		c.Sources = append(c.Sources, config.Source{Name: "c", Forge: "gh", Repo: "org/c"})
+		c.Sources = append(c.Sources, config.Source{Name: "c", Upstream: "gh", Repo: "org/c"})
 	})
 	waitFor(t, "changed and new sources to poll", func() bool { return f.forge.count("org/b") == 2 && f.forge.count("org/c") == 1 })
 	time.Sleep(50 * time.Millisecond)
@@ -941,7 +941,8 @@ func TestPendingReleaseRetriedWhenListingUnchanged(t *testing.T) {
 func TestStatusKind(t *testing.T) {
 	f := newFixture(t, config.Source{Name: "tool", Repo: "org/tool"})
 	cfg := *f.cfg
-	cfg.Sources = append(cfg.Sources, config.Source{Name: "img", Registry: "r", Image: "a/b", Tags: []string{"*"}})
+	cfg.Upstreams = append(slices.Clone(cfg.Upstreams), config.Upstream{Name: "r", Type: config.UpstreamOCI})
+	cfg.Sources = append(cfg.Sources, config.Source{Name: "img", Upstream: "r", Image: "a/b", Tags: []string{"*"}})
 	f.live.Store(&cfg)
 	kinds := map[string]string{}
 	for _, s := range f.m.Status(context.Background()) {
@@ -958,11 +959,11 @@ func TestStatusKind(t *testing.T) {
 func TestBrokenForgeFailsOnlyItsSources(t *testing.T) {
 	f := newFixture(t, config.Source{Name: "tool", Repo: "org/tool"})
 	cfg := *f.cfg
-	cfg.Forges = append(slices.Clone(cfg.Forges), config.Forge{Name: "broken", Type: "gitlab", URL: "https://x", MaxConcurrent: 1})
-	cfg.Sources = append(slices.Clone(cfg.Sources), config.Source{Name: "other", Forge: "broken", Repo: "org/other"})
+	cfg.Upstreams = append(slices.Clone(cfg.Upstreams), config.Upstream{Name: "broken", Type: "gitlab", URL: "https://x", MaxConcurrent: 1})
+	cfg.Sources = append(slices.Clone(cfg.Sources), config.Source{Name: "other", Upstream: "broken", Repo: "org/other"})
 	f.live.Store(&cfg)
 	broken := true
-	f.m.NewClient = func(fc config.Forge) (forge.Client, error) {
+	f.m.NewClient = func(fc config.Upstream) (forge.Client, error) {
 		if fc.Name == "broken" && broken {
 			return nil, errors.New("token_file: permission denied")
 		}
@@ -981,7 +982,7 @@ func TestBrokenForgeFailsOnlyItsSources(t *testing.T) {
 	f.m.Stop()
 
 	other := cfg.Sources[1]
-	f.m.RunOnce(context.Background(), other)
+	f.m.RunOnce(context.Background(), f.m.Config(), other)
 	st, err := f.st.SourceState(context.Background(), "other")
 	if err != nil {
 		t.Fatal(err)
@@ -995,7 +996,7 @@ func TestBrokenForgeFailsOnlyItsSources(t *testing.T) {
 		t.Fatalf("Start after fix: %v", err)
 	}
 	f.m.Stop()
-	f.m.RunOnce(context.Background(), other)
+	f.m.RunOnce(context.Background(), f.m.Config(), other)
 	if st, _ = f.st.SourceState(context.Background(), "other"); st.LastError != "" {
 		t.Errorf("LastError after fix = %q, want none", st.LastError)
 	}

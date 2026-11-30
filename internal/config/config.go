@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -20,17 +21,16 @@ const DefaultPath = "/etc/garner/garner.yaml"
 
 // Config is the whole configuration file.
 type Config struct {
-	Server     Server     `yaml:"server"`
-	Metrics    Metrics    `yaml:"metrics"`
-	Log        Log        `yaml:"log"`
-	Database   Database   `yaml:"database"`
-	Storage    Storage    `yaml:"storage"`
-	Signing    Signing    `yaml:"signing"`
-	Formats    Formats    `yaml:"formats"`
-	Defaults   Defaults   `yaml:"defaults"`
-	Forges     []Forge    `yaml:"forges"`
-	Registries []Registry `yaml:"registries"`
-	Sources    []Source   `yaml:"sources"`
+	Server    Server     `yaml:"server"`
+	Metrics   Metrics    `yaml:"metrics"`
+	Log       Log        `yaml:"log"`
+	Database  Database   `yaml:"database"`
+	Storage   Storage    `yaml:"storage"`
+	Signing   Signing    `yaml:"signing"`
+	Formats   Formats    `yaml:"formats"`
+	Defaults  Defaults   `yaml:"defaults"`
+	Upstreams []Upstream `yaml:"upstreams"`
+	Sources   []Source   `yaml:"sources"`
 
 	// Hash is the hex sha256 of the file the configuration was loaded from.
 	Hash string `yaml:"-"`
@@ -122,56 +122,53 @@ type Defaults struct {
 	MinReleaseAge time.Duration `yaml:"min_release_age"`
 }
 
-type Forge struct {
-	Name          string `yaml:"name"`
-	Type          string `yaml:"type"`
-	URL           string `yaml:"url"`
-	TokenEnv      string `yaml:"token_env"`
-	TokenFile     string `yaml:"token_file"`
-	CAFile        string `yaml:"ca_file"`
-	MaxConcurrent int    `yaml:"max_concurrent"`
-	Proxy         string `yaml:"proxy"`
-}
-
-// Registry is an OCI registry that registry sources sync images from
-// (design section 19).
-type Registry struct {
+// Upstream is a place sources sync from: a forge (github, forgejo,
+// gitea, gitlab) for releases, or an OCI registry (oci) for images.
+type Upstream struct {
 	Name      string `yaml:"name"`
+	Type      string `yaml:"type"`
 	URL       string `yaml:"url"`
-	Username  string `yaml:"username"`
 	TokenEnv  string `yaml:"token_env"`
 	TokenFile string `yaml:"token_file"`
-	// AuthHosts are hosts besides the registry's own that may receive its
-	// credentials as token endpoints (Docker Hub's auth.docker.io).
+	// Username and AuthHosts are for oci only. AuthHosts are hosts besides
+	// the registry's own that may receive its credentials as token
+	// endpoints (Docker Hub's auth.docker.io).
+	Username      string   `yaml:"username"`
 	AuthHosts     []string `yaml:"auth_hosts"`
 	CAFile        string   `yaml:"ca_file"`
 	MaxConcurrent int      `yaml:"max_concurrent"`
 	Proxy         string   `yaml:"proxy"`
 }
 
-// Source is one sync origin: a single repository (Repo) or a whole
-// organization (Org) or GitLab group (Group) of a forge, or an image
-// (Image) of a registry.
+// UpstreamOCI is the type of an OCI registry upstream.
+const UpstreamOCI = "oci"
+
+// IsRegistry reports whether the upstream is an OCI registry rather than
+// a forge.
+func (u Upstream) IsRegistry() bool { return u.Type == UpstreamOCI }
+
+// Source is one sync origin on an upstream: a single repository (Repo) or
+// a whole organization (Org) or GitLab group (Group) of a forge, or an
+// image (Image) of a registry.
 type Source struct {
-	Name    string      `yaml:"name"`
-	Forge   string      `yaml:"forge"`
-	Repo    string      `yaml:"repo"`
-	Org     string      `yaml:"org"`
-	Group   string      `yaml:"group"`
-	Owns    []string    `yaml:"owns"`
-	Assets  []AssetRule `yaml:"assets"`
-	Include []string    `yaml:"include"`
-	Exclude []string    `yaml:"exclude"`
+	Name     string      `yaml:"name"`
+	Upstream string      `yaml:"upstream"`
+	Repo     string      `yaml:"repo"`
+	Org      string      `yaml:"org"`
+	Group    string      `yaml:"group"`
+	Owns     []string    `yaml:"owns"`
+	Assets   []AssetRule `yaml:"assets"`
+	Include  []string    `yaml:"include"`
+	Exclude  []string    `yaml:"exclude"`
 	// Checksums are globs naming a release's checksum files; they replace
 	// the built-in names (checksums.txt, SHA256SUMS, ...).
 	Checksums []string `yaml:"checksums"`
 
-	// Registry sources: the registry, the image path on it, globs of the
+	// Registry sources: the image path on the registry, globs of the
 	// tags to sync and the local name (default Image).
-	Registry string   `yaml:"registry"`
-	Image    string   `yaml:"image"`
-	Tags     []string `yaml:"tags"`
-	As       string   `yaml:"as"`
+	Image string   `yaml:"image"`
+	Tags  []string `yaml:"tags"`
+	As    string   `yaml:"as"`
 
 	Archived  bool  `yaml:"archived"`
 	Forks     bool  `yaml:"forks"`
@@ -283,9 +280,25 @@ func defaultOCI() *OCI {
 	return &OCI{Retention: 10, UploadExpiry: 24 * time.Hour}
 }
 
-// IsRegistry reports whether the source syncs images from a registry
-// rather than releases from a forge.
-func (s Source) IsRegistry() bool { return s.Registry != "" }
+// Upstream returns the upstream named name.
+func (c *Config) Upstream(name string) (Upstream, bool) {
+	i := slices.IndexFunc(c.Upstreams, func(u Upstream) bool { return u.Name == name })
+	if i < 0 {
+		return Upstream{}, false
+	}
+	return c.Upstreams[i], true
+}
+
+// IsRegistrySource reports whether s syncs images from a registry rather
+// than releases from a forge. A source of an unknown upstream counts as a
+// registry source when it sets image or tags, so validation can check the
+// keys it meant.
+func (c *Config) IsRegistrySource(s Source) bool {
+	if u, ok := c.Upstream(s.Upstream); ok {
+		return u.IsRegistry()
+	}
+	return s.Image != "" || len(s.Tags) > 0
+}
 
 // LocalName is the name a registry source's images are stored under.
 func (s Source) LocalName() string {
@@ -352,14 +365,9 @@ func Parse(data []byte) (*Config, error) {
 	} else if f.OCI == nil {
 		f.OCI = defaultOCI()
 	}
-	for i := range cfg.Forges {
-		if cfg.Forges[i].MaxConcurrent == 0 {
-			cfg.Forges[i].MaxConcurrent = defaultMaxConcurrent
-		}
-	}
-	for i := range cfg.Registries {
-		if cfg.Registries[i].MaxConcurrent == 0 {
-			cfg.Registries[i].MaxConcurrent = defaultMaxConcurrent
+	for i := range cfg.Upstreams {
+		if cfg.Upstreams[i].MaxConcurrent == 0 {
+			cfg.Upstreams[i].MaxConcurrent = defaultMaxConcurrent
 		}
 	}
 	sum := sha256.Sum256(data)

@@ -55,7 +55,7 @@ func attachLive(a *app.App) error {
 
 var syncManager *gsync.Manager
 
-// startSync attaches forge sync to the app. The poll loops start with the
+// startSync attaches sync to the app. The poll loops start with the
 // server and restart after every successful reload.
 func startSync(a *app.App) error {
 	cfg := a.Config()
@@ -70,7 +70,7 @@ func startSync(a *app.App) error {
 	a.Syncer = syncManager
 	a.OnReload = append(a.OnReload, func(*config.Config) {
 		if err := syncManager.Restart(); err != nil {
-			a.Log.Error("sync restarted without some forges; their sources fail until fixed", "err", err)
+			a.Log.Error("sync restarted without some upstreams; their sources fail until fixed", "err", err)
 		}
 	})
 	return nil
@@ -80,7 +80,7 @@ func startSync(a *app.App) error {
 func backgroundLoops(a *app.App) []func(context.Context) {
 	return []func(context.Context){func(ctx context.Context) {
 		if err := syncManager.Start(ctx); err != nil {
-			a.Log.Error("sync started without some forges; their sources fail until fixed", "err", err)
+			a.Log.Error("sync started without some upstreams; their sources fail until fixed", "err", err)
 		}
 		<-ctx.Done()
 		syncManager.Stop()

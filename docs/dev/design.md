@@ -347,7 +347,7 @@ defaults:
   prereleases: false
   min_release_age: 0s         # e.g. 336h: sync releases once two weeks old
 
-forges:
+upstreams:
   - name: github
     type: github
     token_env: GITHUB_TOKEN
@@ -365,7 +365,7 @@ forges:
 
 sources:
   - name: tool
-    forge: forgejo-intern
+    upstream: forgejo-intern
     repo: platform/tool
     owns: ["tool", "tool-*"]
     assets:
@@ -380,7 +380,7 @@ sources:
     checksums: ["tool_*_SHA256SUMS"]   # replaces the built-in names
 
   - name: platform-group
-    forge: gitlab-intern
+    upstream: gitlab-intern
     group: platform           # org: for github/forgejo
     include: ["*"]
     exclude: ["legacy-*"]
@@ -394,7 +394,7 @@ sources:
 Every suite or release referenced in `assets` must exist in `formats.deb.suites` or
 `formats.rpm.releases`. Validation rejects unknown ones.
 
-Images add `formats.oci` and `registries:`, and registry sources; section 19
+Images add `formats.oci`, `oci` upstreams and registry sources; section 19
 shows them.
 
 A format is enabled by its section under `formats` being present (`deb`,
@@ -518,7 +518,7 @@ curl -fsS -u ci:$GARNER_TOKEN -T tool_1.4.0_amd64.deb \
 use `If-None-Match` with stored ETags. `garner sync <source>` triggers an
 immediate run. A new source, at startup or after a reload, first polls
 within a random 0–30 s. A reload restarts only sources whose settings
-(including inherited defaults and the forge's settings) changed; the
+(including inherited defaults and the upstream's settings) changed; the
 others keep their schedule. It does not wait for running syncs: a changed
 or removed source's sync is cancelled, and its unfinished release is
 retried by the next run. Webhooks come later and will only trigger a poll; the payload is
@@ -940,7 +940,7 @@ and in CI after a configuration push.
   - `garner_sync_errors_total{source}`
   - `garner_sync_packages_added_total{source}`
   - `garner_sync_releases_deferred{source}`
-  - `garner_forge_ratelimit_remaining{forge}`
+  - `garner_upstream_ratelimit_remaining{upstream}`
   - `garner_publish_duration_seconds`
   - `garner_publish_errors_total`
   - `garner_publish_last_success_timestamp_seconds`
@@ -1175,7 +1175,12 @@ of them, not just the formats that resemble deb and rpm.
   source. Asset rules will need a format-aware target in place of
   `suite`/`release`. OCI added a second kind of source, the registry
   (`RegistryFormat`); a format synced from somewhere other than forge
-  releases follows that pattern.
+  releases follows that pattern. Such a place is a new upstream `type`.
+  Today `Upstream.IsRegistry()` is true only for `oci`, and its callers
+  read it as "an OCI image source": sync hands those sources to the image
+  syncer, and ownership puts them in the registry formats' namespace. A
+  new upstream type therefore also brings its own syncer and decides which
+  namespace its sources deliver to, replacing that single test.
 
 ## 18. Multiple nodes (later)
 
@@ -1442,29 +1447,32 @@ formats:
     retention: 10               # untagged manifests kept per name
     upload_expiry: 24h
 
-registries:
+upstreams:
   - name: ghcr
+    type: oci
     url: https://ghcr.io
     username: avesst
     token_env: GHCR_TOKEN
   - name: dockerhub
+    type: oci
     url: https://registry-1.docker.io
     auth_hosts: [auth.docker.io]
-  - name: gitlab-intern
+  - name: gitlab-registry
+    type: oci
     url: https://registry.gitlab.example.com
     auth_hosts: [gitlab.example.com]
     token_file: /run/secrets/gitlab-registry
 
 sources:
   - name: tool-image
-    registry: ghcr
+    upstream: ghcr
     image: avesst/tool
     tags: ["v*", "latest"]
     as: tool                  # local name; default the image path
     owns: ["tool"]
 ```
 
-- A source names a `registry` in place of a `forge`. Polling, `owns`,
+- A source names an `oci` upstream. Polling, `owns`,
   `retention`, `approval`, `min_release_age` and status work as for forge
   sources.
 - Each poll lists the image's tags (paginated with `Link`), keeps those
@@ -1606,7 +1614,7 @@ A source names the signers it trusts, not files:
 ```yaml
 sources:
   - name: tool
-    forge: github
+    upstream: github
     repo: example/tool
     signers:
       - sigstore: {}

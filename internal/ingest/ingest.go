@@ -408,7 +408,7 @@ func (in *Ingester) checkOwner(ctx context.Context, q *store.Queries, cfg *confi
 func ReservedOwner(cfg *config.Config, fm format.Format, name string) string {
 	_, fromRegistries := fm.(format.RegistryFormat)
 	for _, s := range cfg.Sources {
-		if s.IsRegistry() != fromRegistries {
+		if cfg.IsRegistrySource(s) != fromRegistries {
 			continue
 		}
 		for _, g := range s.Owns {

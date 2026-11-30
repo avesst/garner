@@ -449,8 +449,8 @@ func (s *Server) sync(w http.ResponseWriter, r *http.Request) {
 // in the source, since forges match names without regard to case and the
 // override is looked up exactly. An org or group source must name one of
 // the repositories its last listing found. msg explains a rejected name.
-func (s *Server) overrideRepo(ctx context.Context, src config.Source, repo string) (string, string, error) {
-	if src.IsRegistry() {
+func (s *Server) overrideRepo(ctx context.Context, cfg *config.Config, src config.Source, repo string) (string, string, error) {
+	if cfg.IsRegistrySource(src) {
 		if repo != "" && repo != src.Image {
 			return "", fmt.Sprintf("source %s syncs only %s", src.Name, src.Image), nil
 		}
@@ -489,14 +489,15 @@ func (s *Server) ignoreAge(w http.ResponseWriter, r *http.Request, name string, 
 		writeError(w, http.StatusForbidden, "skipping min_release_age needs the "+auth.ScopeAdmin+" scope too")
 		return
 	}
-	sources := s.Config().Sources
+	cfg := s.Config()
+	sources := cfg.Sources
 	idx := slices.IndexFunc(sources, func(c config.Source) bool { return c.Name == name })
 	if idx < 0 {
 		writeError(w, http.StatusNotFound, fmt.Sprintf("no source named %q", name))
 		return
 	}
 	src := sources[idx]
-	if s.Config().Settings(src).MinReleaseAge == 0 {
+	if cfg.Settings(src).MinReleaseAge == 0 {
 		writeError(w, http.StatusConflict, fmt.Sprintf("source %s has no min_release_age; its releases do not wait", name))
 		return
 	}
@@ -504,7 +505,7 @@ func (s *Server) ignoreAge(w http.ResponseWriter, r *http.Request, name string, 
 		writeError(w, http.StatusBadRequest, "ignore_age needs a tag")
 		return
 	}
-	repo, msg, err := s.overrideRepo(r.Context(), src, ia.Repo)
+	repo, msg, err := s.overrideRepo(r.Context(), cfg, src, ia.Repo)
 	if err != nil {
 		s.internal(w, err)
 		return

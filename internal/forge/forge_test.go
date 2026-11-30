@@ -20,7 +20,7 @@ import (
 
 // tlsForge starts a TLS test server and returns a forge config that
 // trusts it through ca_file, as an internal forge would be set up.
-func tlsForge(t *testing.T, typ string, h http.Handler) (config.Forge, *httptest.Server) {
+func tlsForge(t *testing.T, typ string, h http.Handler) (config.Upstream, *httptest.Server) {
 	t.Helper()
 	srv := httptest.NewTLSServer(h)
 	t.Cleanup(srv.Close)
@@ -31,7 +31,7 @@ func tlsForge(t *testing.T, typ string, h http.Handler) (config.Forge, *httptest
 	}
 	tokenFile := filepath.Join(t.TempDir(), "token")
 	os.WriteFile(tokenFile, []byte("s3cret\n"), 0o600)
-	return config.Forge{Name: "f", Type: typ, URL: srv.URL, CAFile: ca, TokenFile: tokenFile, MaxConcurrent: 2}, srv
+	return config.Upstream{Name: "f", Type: typ, URL: srv.URL, CAFile: ca, TokenFile: tokenFile, MaxConcurrent: 2}, srv
 }
 
 // recorder notes the credentials each path was requested with.

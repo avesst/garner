@@ -87,7 +87,7 @@ func (f *fakeForgejo) config(t *testing.T, dir, forgeURL string) string {
 	if err := os.WriteFile(filepath.Join(dir, "forge-token"), []byte(f.token), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return fmt.Sprintf(`forges:
+	return fmt.Sprintf(`upstreams:
   - name: fj
     type: forgejo
     url: %s
@@ -95,7 +95,7 @@ func (f *fakeForgejo) config(t *testing.T, dir, forgeURL string) string {
     ca_file: %s/forge-ca.pem
 sources:
   - name: tool
-    forge: fj
+    upstream: fj
     repo: team/tool
 `, forgeURL, dir, dir)
 }
@@ -118,8 +118,8 @@ func startSync(t *testing.T, e *env) *gsync.Manager {
 
 func runSync(t *testing.T, e *env, m *gsync.Manager) {
 	t.Helper()
-	src := e.app.Config().Sources[0]
-	if !m.RunOnce(context.Background(), src) {
+	cfg := e.app.Config()
+	if !m.RunOnce(context.Background(), cfg, cfg.Sources[0]) {
 		t.Fatal("sync already running")
 	}
 }

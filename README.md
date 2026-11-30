@@ -81,7 +81,7 @@ formats:
     architectures: [x86_64]
     releases: [stable, testing]
 
-forges:
+upstreams:
   - name: github
     type: github                # github.com; set url for Enterprise Server
     token_env: GITHUB_TOKEN     # recommended; see the rate limits below
@@ -95,7 +95,7 @@ sources:
   # Assets with -beta in their file name go to testing, the rest to
   # stable.
   - name: mytool
-    forge: github
+    upstream: github
     repo: example-org/mytool
     owns: ["mytool", "mytool-*"]
     prereleases: true           # also sync releases marked pre-release
@@ -113,7 +113,7 @@ sources:
   # Every project in a GitLab group and its subgroups, polled every
   # 15 minutes. New packages wait for garner approve.
   - name: platform
-    forge: gitlab
+    upstream: gitlab
     group: platform
     include: ["svc-*", "lib-*"]   # project names to sync
     exclude: ["svc-sandbox-*"]    # skipped even if include matches
@@ -139,7 +139,7 @@ an hour for the token's user. 60 covers a few repositories, not an
 organization. A token with read-only access to the repositories is enough,
 and garner's requests for releases that have not changed do not count
 against GitHub's limit when they carry a token. The metric
-`garner_forge_ratelimit_remaining` shows how much quota is left.
+`garner_upstream_ratelimit_remaining` shows how much quota is left.
 
 ### Container images
 
@@ -163,23 +163,25 @@ synced from other registries:
 formats:
   oci: {}
 
-registries:
+upstreams:
   - name: ghcr
+    type: oci
     url: https://ghcr.io
     username: example-bot
     token_env: GHCR_TOKEN       # a token with read:packages
   - name: dockerhub
+    type: oci
     url: https://registry-1.docker.io
     auth_hosts: [auth.docker.io]
 
 sources:
   - name: mytool-image
-    registry: ghcr
+    upstream: ghcr
     image: example-org/mytool
     tags: ["v*"]
     as: team/mytool             # the name garner serves it under
   - name: alpine
-    registry: dockerhub
+    upstream: dockerhub
     image: library/alpine
     tags: ["3.22", "3.22.*"]
     min_release_age: 72h
@@ -413,13 +415,13 @@ garner can sync its own releases, which also makes a good first source. Add
 this to `/etc/garner/garner.yaml`:
 
 ```yaml
-forges:
-  - name: github              # skip if you already have a github forge
+upstreams:
+  - name: github              # skip if you already have a github upstream
     type: github
 
 sources:
   - name: garner
-    forge: github
+    upstream: github
     repo: avesst/garner
     owns: ["garner"]
 ```
@@ -432,13 +434,14 @@ With `formats.oci`, garner can serve its own container image too, for
 CI jobs and container hosts that pull from garner instead of ghcr.io:
 
 ```yaml
-registries:
+upstreams:
   - name: ghcr                # public images need no credentials
+    type: oci
     url: https://ghcr.io
 
 sources:
   - name: garner-image
-    registry: ghcr
+    upstream: ghcr
     image: avesst/garner
     tags: ["latest", "[0-9]*"]
     as: garner

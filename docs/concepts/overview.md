@@ -68,8 +68,7 @@ projects' checksums itself when it syncs. See [signing](signing.md).
 repository or a whole organization on GitHub, GitLab or Forgejo, or an
 image on a registry such as ghcr.io or Docker Hub. garner polls each
 source, takes the assets or tags its rules select, and ingests them like
-uploads. See [sources](sources.md), [forges](forges.md) and
-[registries](registries.md).
+uploads. See [sources](sources.md) and [upstreams](upstreams.md).
 
 **Security.** Reading is open to anyone who can reach garner. Every write
 needs a token with the right scope, and tokens are accepted only over

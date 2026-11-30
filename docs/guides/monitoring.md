@@ -34,7 +34,7 @@ metrics:
 | `garner_sync_errors_total{source}` | Failed sync runs per source |
 | `garner_sync_packages_added_total{source}` | Packages each source delivered |
 | `garner_sync_releases_deferred{source}` | Releases waiting for `min_release_age` |
-| `garner_forge_ratelimit_remaining{forge}` | API requests left before the forge's rate limit |
+| `garner_upstream_ratelimit_remaining{upstream}` | API requests left before a forge upstream's rate limit |
 | `garner_conflicts_open` | Packages held for an ownership decision |
 | `garner_conflicts_total{kind}` | Every conflict recorded, by kind; checksum mismatches included |
 | `garner_packages{format,distribution,arch}` | Packages published |
@@ -67,7 +67,7 @@ groups:
         expr: garner_conflicts_open > 0
         for: 1d
       - alert: GarnerRateLimitLow
-        expr: garner_forge_ratelimit_remaining < 100
+        expr: garner_upstream_ratelimit_remaining < 100
         for: 15m
       - alert: GarnerSigningKeyExpiring
         expr: garner_signing_key_expiry_days < 30

@@ -88,9 +88,7 @@ func (c *Config) Validate() error {
 	validateSettings(&p, "defaults", Settings{Retention: c.Defaults.Retention,
 		PollInterval: c.Defaults.PollInterval, Verify: c.Defaults.Verify,
 		Approval: c.Defaults.Approval, MinReleaseAge: c.Defaults.MinReleaseAge})
-	forges := c.validateForges(&p)
-	registries := c.validateRegistries(&p)
-	c.validateSources(&p, forges, registries)
+	c.validateSources(&p, c.validateUpstreams(&p))
 	if len(p) > 0 {
 		return &ValidationError{Problems: p}
 	}
@@ -240,93 +238,73 @@ func validateSettings(p *problems, path string, st Settings) {
 	}
 }
 
-// forgeTypes maps each accepted type to its canonical name; gitea is an
-// alias of forgejo.
-var forgeTypes = map[string]string{
+// upstreamTypes maps each accepted type to its canonical name; gitea is
+// an alias of forgejo.
+var upstreamTypes = map[string]string{
 	"github": "github", "forgejo": "forgejo", "gitea": "forgejo", "gitlab": "gitlab",
+	UpstreamOCI: UpstreamOCI,
 }
 
-// validateForges checks the forges and returns their canonical types by name.
-func (c *Config) validateForges(p *problems) map[string]string {
+// validateUpstreams checks the upstreams and returns their canonical types
+// by name.
+func (c *Config) validateUpstreams(p *problems) map[string]string {
 	types := map[string]string{}
-	for i, f := range c.Forges {
-		fp := fmt.Sprintf("forges[%d]", i)
-		if !reName.MatchString(f.Name) {
-			p.add(fp+".name", "must match %s, got %q", reName, f.Name)
-		} else if _, dup := types[f.Name]; dup {
-			p.add(fp+".name", "%q is used by another forge", f.Name)
+	for i, u := range c.Upstreams {
+		up := fmt.Sprintf("upstreams[%d]", i)
+		if !reName.MatchString(u.Name) {
+			p.add(up+".name", "must match %s, got %q", reName, u.Name)
+		} else if _, dup := types[u.Name]; dup {
+			p.add(up+".name", "%q is used by another upstream", u.Name)
 		}
-		typ, ok := forgeTypes[f.Type]
+		typ, ok := upstreamTypes[u.Type]
 		if !ok {
-			p.add(fp+".type", "must be github, forgejo, gitea or gitlab, got %q", f.Type)
+			p.add(up+".type", "must be github, forgejo, gitea, gitlab or oci, got %q", u.Type)
 		}
-		types[f.Name] = typ
+		types[u.Name] = typ
+		// Tokens are sent to this URL, so it must use TLS (design section 7).
 		switch {
-		case f.URL == "" && typ != "github":
-			p.add(fp+".url", "is required for type %s", f.Type)
-		case f.URL != "":
-			// Tokens are sent to this URL, so it must use TLS (design section 7).
-			if u, err := url.Parse(f.URL); err != nil || u.Scheme != "https" || u.Host == "" {
-				p.add(fp+".url", "must be an absolute https URL, got %q", f.URL)
+		case typ == UpstreamOCI:
+			if v, err := url.Parse(u.URL); err != nil || v.Scheme != "https" || v.Host == "" ||
+				(v.Path != "" && v.Path != "/") || v.RawQuery != "" {
+				p.add(up+".url", "must be an https URL without a path, got %q", redactURL(u.URL))
+			}
+		case u.URL == "" && typ != "github":
+			p.add(up+".url", "is required for type %s", u.Type)
+		case u.URL != "":
+			if v, err := url.Parse(u.URL); err != nil || v.Scheme != "https" || v.Host == "" {
+				p.add(up+".url", "must be an absolute https URL, got %q", redactURL(u.URL))
 			}
 		}
-		if f.TokenEnv != "" && f.TokenFile != "" {
-			p.add(fp, "set token_env or token_file, not both")
+		if u.TokenEnv != "" && u.TokenFile != "" {
+			p.add(up, "set token_env or token_file, not both")
 		}
-		if f.MaxConcurrent < 1 {
-			p.add(fp+".max_concurrent", "must be at least 1, got %d", f.MaxConcurrent)
+		if typ != UpstreamOCI && ok {
+			if u.Username != "" || len(u.AuthHosts) > 0 {
+				p.add(up, "username and auth_hosts only apply to type oci")
+			}
 		}
-		if f.Proxy != "" {
-			if u, err := url.Parse(f.Proxy); err != nil || u.Host == "" ||
-				!slices.Contains([]string{"http", "https", "socks5"}, u.Scheme) {
-				p.add(fp+".proxy", "must be an http, https or socks5 URL, got %q", f.Proxy)
+		if u.Username != "" && u.TokenEnv == "" && u.TokenFile == "" {
+			p.add(up+".username", "needs token_env or token_file")
+		}
+		for j, h := range u.AuthHosts {
+			if !reHost.MatchString(h) {
+				p.add(fmt.Sprintf("%s.auth_hosts[%d]", up, j), "must be a host name, optionally with a port, got %q", h)
+			}
+		}
+		if u.MaxConcurrent < 1 {
+			p.add(up+".max_concurrent", "must be at least 1, got %d", u.MaxConcurrent)
+		}
+		if u.Proxy != "" {
+			if v, err := url.Parse(u.Proxy); err != nil || v.Host == "" ||
+				!slices.Contains([]string{"http", "https", "socks5"}, v.Scheme) {
+				p.add(up+".proxy", "must be an http, https or socks5 URL, got %q", redactURL(u.Proxy))
 			}
 		}
 	}
 	return types
 }
 
-// validateRegistries checks the registries and returns their names.
-func (c *Config) validateRegistries(p *problems) map[string]bool {
-	names := map[string]bool{}
-	for i, r := range c.Registries {
-		rp := fmt.Sprintf("registries[%d]", i)
-		if !reName.MatchString(r.Name) {
-			p.add(rp+".name", "must match %s, got %q", reName, r.Name)
-		} else if names[r.Name] {
-			p.add(rp+".name", "%q is used by another registry", r.Name)
-		}
-		names[r.Name] = true
-		// Credentials are sent to this URL, so it must use TLS.
-		if u, err := url.Parse(r.URL); err != nil || u.Scheme != "https" || u.Host == "" ||
-			(u.Path != "" && u.Path != "/") || u.RawQuery != "" {
-			p.add(rp+".url", "must be an https URL without a path, got %q", r.URL)
-		}
-		if r.TokenEnv != "" && r.TokenFile != "" {
-			p.add(rp, "set token_env or token_file, not both")
-		}
-		if r.Username != "" && r.TokenEnv == "" && r.TokenFile == "" {
-			p.add(rp+".username", "needs token_env or token_file")
-		}
-		for j, h := range r.AuthHosts {
-			if !reHost.MatchString(h) {
-				p.add(fmt.Sprintf("%s.auth_hosts[%d]", rp, j), "must be a host name, optionally with a port, got %q", h)
-			}
-		}
-		if r.MaxConcurrent < 1 {
-			p.add(rp+".max_concurrent", "must be at least 1, got %d", r.MaxConcurrent)
-		}
-		if r.Proxy != "" {
-			if u, err := url.Parse(r.Proxy); err != nil || u.Host == "" ||
-				!slices.Contains([]string{"http", "https", "socks5"}, u.Scheme) {
-				p.add(rp+".proxy", "must be an http, https or socks5 URL, got %q", r.Proxy)
-			}
-		}
-	}
-	return names
-}
-
-func (c *Config) validateSources(p *problems, forges map[string]string, registries map[string]bool) {
+func (c *Config) validateSources(p *problems, upstreams map[string]string) {
 	names := map[string]bool{}
 	images := map[string]string{} // local image name -> source
 	for i, s := range c.Sources {
@@ -338,8 +316,15 @@ func (c *Config) validateSources(p *problems, forges map[string]string, registri
 		}
 		names[s.Name] = true
 
-		if s.Registry != "" || s.Forge == "" && (s.Image != "" || len(s.Tags) > 0) {
-			c.validateRegistrySource(p, sp, s, registries)
+		typ, known := upstreams[s.Upstream]
+		switch {
+		case s.Upstream == "":
+			p.add(sp+".upstream", "is required")
+		case !known:
+			p.add(sp+".upstream", "unknown upstream %q", s.Upstream)
+		}
+		if c.IsRegistrySource(s) {
+			c.validateRegistrySource(p, sp, s)
 			// Two sources delivering one name would hold every image of
 			// the second as an ownership conflict.
 			if other, dup := images[s.LocalName()]; dup && s.LocalName() != "" {
@@ -350,11 +335,7 @@ func (c *Config) validateSources(p *problems, forges map[string]string, registri
 			continue
 		}
 		if s.Image != "" || len(s.Tags) > 0 || s.As != "" {
-			p.add(sp, "image, tags and as only apply to registry sources")
-		}
-		typ, ok := forges[s.Forge]
-		if !ok {
-			p.add(sp+".forge", "unknown forge %q", s.Forge)
+			p.add(sp, "image, tags and as only apply to sources of an oci upstream")
 		}
 		c.validateSourceTarget(p, sp, s, typ)
 		validateGlobs(p, sp+".owns", s.Owns)
@@ -370,19 +351,13 @@ func (c *Config) validateSources(p *problems, forges map[string]string, registri
 
 // validateRegistrySource checks a source that syncs images from a
 // registry.
-func (c *Config) validateRegistrySource(p *problems, sp string, s Source, registries map[string]bool) {
-	if s.Forge != "" {
-		p.add(sp, "set forge or registry, not both")
-	}
-	if !registries[s.Registry] {
-		p.add(sp+".registry", "unknown registry %q", s.Registry)
-	}
+func (c *Config) validateRegistrySource(p *problems, sp string, s Source) {
 	if c.Formats.OCI == nil {
-		p.add(sp+".registry", "registry sources need formats.oci")
+		p.add(sp+".upstream", "sources of an oci upstream need formats.oci")
 	}
 	if s.Repo != "" || s.Org != "" || s.Group != "" || len(s.Assets) > 0 || len(s.Include) > 0 ||
 		len(s.Exclude) > 0 || len(s.Checksums) > 0 || s.Recursive != nil || s.Archived || s.Forks {
-		p.add(sp, "repo, org, group, assets, include, exclude, checksums, recursive, archived and forks only apply to forge sources")
+		p.add(sp, "repo, org, group, assets, include, exclude, checksums, recursive, archived and forks only apply to sources of a forge upstream")
 	}
 	validateImageName(p, sp+".image", s.Image, true)
 	validateImageName(p, sp+".as", s.As, false)
@@ -485,7 +460,7 @@ func (c *Config) validateOwnership(p *problems) {
 	for i := range c.Sources {
 		for j := i + 1; j < len(c.Sources); j++ {
 			a, b := c.Sources[i], c.Sources[j]
-			if a.IsRegistry() != b.IsRegistry() {
+			if c.IsRegistrySource(a) != c.IsRegistrySource(b) {
 				continue
 			}
 			for _, ga := range a.Owns {

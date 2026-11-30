@@ -39,7 +39,7 @@ type Client struct {
 }
 
 // NewClient builds a client for a configured registry.
-func NewClient(r config.Registry) (*Client, error) {
+func NewClient(r config.Upstream) (*Client, error) {
 	base, err := url.Parse(strings.TrimRight(r.URL, "/"))
 	if err != nil {
 		return nil, err

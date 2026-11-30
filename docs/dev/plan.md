@@ -199,9 +199,9 @@ Designed in design section 19 and built in `internal/oci`.
 | # | Slice | Done when | Status |
 |---|---|---|---|
 | O1 | Core: `package_blobs`, `tags`, `snapshot_tags`, `staged_blobs`, multi-blob pool links and GC, `Record` ingest; one glob matcher for `owns`, reservations by source kind | Existing tests pass; GC keeps blobs shared by packages and staged blobs until they expire; a rollback restores tags | Done (unit tests in `internal/oci`, `internal/glob`, `internal/ingest`) |
-| O2 | Pull: render manifests, tag lists and blob links per snapshot; `/v2/` in the built-in server; `oci:` config section | docker, podman, skopeo and crane pull by tag and digest, single- and multi-arch; `garner verify` checks the tree | Done (`TestOCIClients`) |
+| O2 | Pull: render manifests, tag lists and blob links per snapshot; `/v2/` in the built-in server; `formats.oci` config section | docker, podman, skopeo and crane pull by tag and digest, single- and multi-arch; `garner verify` checks the tree | Done (`TestOCIClients`) |
 | O3 | Push: upload sessions, manifests, token auth on `/v2/`, ownership, `DELETE` | `docker push` and a multi-arch `docker buildx imagetools create` work and can be pulled after publish; `docker login` rejects a bad token; anonymous pulls work; another owner's push is refused | Done (`TestOCIClients`, `TestOCIPushRefusedForOtherOwner`, unit tests for chunks, resume and digests) |
-| O4 | Registry sync: local client, `registries:`, image sources, tag globs, `min_release_age` from first sight | Unit tests against a fake registry with Bearer auth on another host and a CDN redirect that must not get credentials | Done; also against ghcr.io, Docker Hub and registry.gitlab.com (below) |
+| O4 | Registry sync: local client, `oci` upstreams, image sources, tag globs, `min_release_age` from first sight | Unit tests against a fake registry with Bearer auth on another host and a CDN redirect that must not get credentials | Done; also against ghcr.io, Docker Hub and registry.gitlab.com (below) |
 | O5 | UI, `garner.1`, `garner.yaml.5`, `docs/configuration.md`, `contrib/garner.yaml`, README proxy examples | `just check` and `just e2e` pass | Done |
 
 Settled while building:

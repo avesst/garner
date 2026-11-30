@@ -154,10 +154,10 @@ func (f *fixture) syncer() *Syncer {
 	return &Syncer{Store: f.store, Blobs: f.reg.Blobs, Ingester: f.reg.Ingester, Now: func() time.Time { return f.now }}
 }
 
-func (f *fixture) configureSource(u *upstream, src config.Source, reg config.Registry) {
-	reg.Name, reg.URL, reg.CAFile, reg.MaxConcurrent = "up", u.reg.URL, u.caFile(f.root), 2
-	f.cfg.Registries = []config.Registry{reg}
-	src.Name, src.Registry, src.Image = "tool", "up", "org/tool"
+func (f *fixture) configureSource(u *upstream, src config.Source, reg config.Upstream) {
+	reg.Name, reg.Type, reg.URL, reg.CAFile, reg.MaxConcurrent = "up", config.UpstreamOCI, u.reg.URL, u.caFile(f.root), 2
+	f.cfg.Upstreams = []config.Upstream{reg}
+	src.Name, src.Upstream, src.Image = "tool", "up", "org/tool"
 	f.cfg.Sources = []config.Source{src}
 }
 
@@ -177,7 +177,7 @@ func TestSyncCopiesMatchingTags(t *testing.T) {
 	v1 := newImage(MediaOCIManifest, "1", "base", "v1")
 	u.add("v1", v1)
 	u.add("dev", newImage(MediaOCIManifest, "dev", "dev layer"))
-	f.configureSource(u, config.Source{Tags: []string{"v*"}, As: "tool"}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"v*"}, As: "tool"}, config.Upstream{})
 	if _, err := f.syncOnce(); err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestSyncCredentialsOnlyToAllowedHosts(t *testing.T) {
 	u.needAuth = "bot:" + "s3cret"
 	u.add("v1", newImage(MediaOCIManifest, "1", "l"))
 	os.WriteFile(filepath.Join(f.root, "token"), []byte("s3cret\n"), 0o600)
-	reg := config.Registry{Username: "bot", TokenFile: filepath.Join(f.root, "token")}
+	reg := config.Upstream{Username: "bot", TokenFile: filepath.Join(f.root, "token")}
 	f.configureSource(u, config.Source{Tags: []string{"*"}}, reg)
 	if _, err := f.syncOnce(); err == nil || !strings.Contains(err.Error(), "auth_hosts") {
 		t.Fatalf("token endpoint on another host got credentials: err %v", err)
@@ -240,7 +240,7 @@ func TestSyncWaitsForMinReleaseAge(t *testing.T) {
 	u := newUpstream(t)
 	u.add("v1", newImage(MediaOCIManifest, "1", "l"))
 	age := 48 * time.Hour
-	f.configureSource(u, config.Source{Tags: []string{"*"}, MinReleaseAge: &age}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"*"}, MinReleaseAge: &age}, config.Upstream{})
 	deferred, err := f.syncOnce()
 	if err != nil || len(deferred) != 1 {
 		t.Fatalf("first sync: deferred %v, err %v", deferred, err)
@@ -277,7 +277,7 @@ func TestSyncRejectsCorruptBlob(t *testing.T) {
 	img := newImage(MediaOCIManifest, "1", "good layer")
 	u.add("v1", img)
 	u.corrupt = Digest(img.layers[0])
-	f.configureSource(u, config.Source{Tags: []string{"*"}}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"*"}}, config.Upstream{})
 	if _, err := f.syncOnce(); err == nil || !strings.Contains(err.Error(), "downloaded with digest") {
 		t.Fatalf("corrupt blob: err %v", err)
 	}
@@ -297,7 +297,7 @@ func TestSyncOversizeLayerNotDownloaded(t *testing.T) {
 	img := newImage(MediaOCIManifest, "1", strings.Repeat("big layer ", 100))
 	u.add("v1", img)
 	f.cfg.Storage.MaxPackageSize = 500
-	f.configureSource(u, config.Source{Tags: []string{"*"}}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"*"}}, config.Upstream{})
 	for range 2 {
 		if _, err := f.syncOnce(); err == nil || !strings.Contains(err.Error(), "max_package_size") {
 			t.Fatalf("oversize layer: err %v", err)
@@ -330,7 +330,7 @@ func TestSyncMultiArch(t *testing.T) {
 	u.mu.Lock()
 	u.content[Digest(idx)], u.types[Digest(idx)], u.tags["1.0"] = idx, MediaDockerList, Digest(idx)
 	u.mu.Unlock()
-	f.configureSource(u, config.Source{Tags: []string{"1.*"}}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"1.*"}}, config.Upstream{})
 	if _, err := f.syncOnce(); err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +350,7 @@ func TestSyncKeepsRollbackAndDelete(t *testing.T) {
 	v1 := newImage(MediaOCIManifest, "1", "a")
 	v2 := newImage(MediaOCIManifest, "2", "b")
 	u.add("latest", v1)
-	f.configureSource(u, config.Source{Tags: []string{"latest"}}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"latest"}}, config.Upstream{})
 	if _, err := f.syncOnce(); err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +414,7 @@ func TestSyncRetentionDefault(t *testing.T) {
 			f.cfg.Formats.OCI.Retention = 2
 			f.cfg.Defaults.Retention = 4
 			u := newUpstream(t)
-			f.configureSource(u, config.Source{Tags: []string{"latest"}, Retention: tc.retention}, config.Registry{})
+			f.configureSource(u, config.Source{Tags: []string{"latest"}, Retention: tc.retention}, config.Upstream{})
 			var imgs []*image
 			for i := range 5 {
 				img := newImage(MediaOCIManifest, fmt.Sprint(i), fmt.Sprint("l", i))
@@ -460,7 +460,7 @@ func TestSyncRateLimit(t *testing.T) {
 		}
 		inner.ServeHTTP(w, r)
 	})
-	f.configureSource(u, config.Source{Tags: []string{"*"}}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"*"}}, config.Upstream{})
 	limits = []string{"1"}
 	if _, err := f.syncOnce(); err != nil {
 		t.Fatalf("after a 1s Retry-After: %v", err)
@@ -473,7 +473,7 @@ func TestSyncRateLimit(t *testing.T) {
 
 func TestSyncSharesClientPerRegistry(t *testing.T) {
 	s := &Syncer{}
-	r := config.Registry{Name: "r", URL: "https://reg.example", MaxConcurrent: 2}
+	r := config.Upstream{Name: "r", URL: "https://reg.example", MaxConcurrent: 2}
 	a, _ := s.client(r)
 	b, _ := s.client(r)
 	r.MaxConcurrent = 3
@@ -493,7 +493,7 @@ func TestSyncRollbackHoldsWithOtherTags(t *testing.T) {
 	u.add("latest", v1)
 	u.add("v1", v1)
 	u.add("v2", v2)
-	f.configureSource(u, config.Source{Tags: []string{"latest", "v*"}}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"latest", "v*"}}, config.Upstream{})
 	if _, err := f.syncOnce(); err != nil {
 		t.Fatal(err)
 	}
@@ -550,7 +550,7 @@ func TestSyncMinAgeWithMovingTag(t *testing.T) {
 	f := newFixture(t)
 	u := newUpstream(t)
 	age := 48 * time.Hour
-	f.configureSource(u, config.Source{Tags: []string{"latest"}, MinReleaseAge: &age}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"latest"}, MinReleaseAge: &age}, config.Upstream{})
 	var imgs []*image
 	for day := range 10 {
 		img := newImage(MediaOCIManifest, fmt.Sprint(day), fmt.Sprint("layer ", day))
@@ -593,7 +593,7 @@ func TestSyncHeldNotRefetched(t *testing.T) {
 	img := newImage(MediaOCIManifest, "1", "held layer")
 	u.add("v1", img)
 	manual := "manual"
-	f.configureSource(u, config.Source{Tags: []string{"v1"}, Approval: &manual}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"v1"}, Approval: &manual}, config.Upstream{})
 	if _, err := f.syncOnce(); err != nil {
 		t.Fatal(err)
 	}
@@ -641,7 +641,7 @@ func TestSyncHeldNotRefetched(t *testing.T) {
 // A reload rebuilds registry clients, so a rotated token file is read.
 func TestSyncResetRebuildsClient(t *testing.T) {
 	s := &Syncer{}
-	r := config.Registry{Name: "r", URL: "https://reg.example", MaxConcurrent: 1}
+	r := config.Upstream{Name: "r", URL: "https://reg.example", MaxConcurrent: 1}
 	a, _ := s.client(r)
 	s.Reset()
 	b, _ := s.client(r)
@@ -656,7 +656,7 @@ func TestSyncMinAgeIgnoresWithdrawnDigest(t *testing.T) {
 	f := newFixture(t)
 	u := newUpstream(t)
 	age := 48 * time.Hour
-	f.configureSource(u, config.Source{Tags: []string{"latest"}, MinReleaseAge: &age}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"latest"}, MinReleaseAge: &age}, config.Upstream{})
 	a := newImage(MediaOCIManifest, "a", "good")
 	b := newImage(MediaOCIManifest, "b", "bad")
 	u.add("latest", a)
@@ -693,7 +693,7 @@ func TestSyncRenamedLocalName(t *testing.T) {
 	f := newFixture(t)
 	u := newUpstream(t)
 	u.add("v1", newImage(MediaOCIManifest, "1", "l"))
-	f.configureSource(u, config.Source{Tags: []string{"v1"}, As: "old"}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"v1"}, As: "old"}, config.Upstream{})
 	if _, err := f.syncOnce(); err != nil {
 		t.Fatal(err)
 	}
@@ -712,7 +712,7 @@ func TestSyncTransient404KeepsCandidate(t *testing.T) {
 	f := newFixture(t)
 	u := newUpstream(t)
 	age := 48 * time.Hour
-	f.configureSource(u, config.Source{Tags: []string{"latest"}, MinReleaseAge: &age}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"latest"}, MinReleaseAge: &age}, config.Upstream{})
 	b := newImage(MediaOCIManifest, "b", "layer b")
 	c := newImage(MediaOCIManifest, "c", "layer c")
 	u.add("latest", b)
@@ -757,7 +757,7 @@ func TestSyncHeldBlobsNotStaged(t *testing.T) {
 	held := newImage(MediaOCIManifest, "h", "shared", "only held")
 	u.add("v1", held)
 	manual := "manual"
-	f.configureSource(u, config.Source{Tags: []string{"v1"}, Approval: &manual}, config.Registry{})
+	f.configureSource(u, config.Source{Tags: []string{"v1"}, Approval: &manual}, config.Upstream{})
 	if _, err := f.syncOnce(); err != nil {
 		t.Fatal(err)
 	}

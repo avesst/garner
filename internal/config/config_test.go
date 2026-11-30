@@ -29,8 +29,8 @@ func TestDesignExampleIsValid(t *testing.T) {
 	if st.PollInterval != 30*time.Minute || st.Retention != 5 || st.Verify != "opportunistic" {
 		t.Errorf("platform-group settings = %+v", st)
 	}
-	if cfg.Forges[0].MaxConcurrent != defaultMaxConcurrent {
-		t.Errorf("default max_concurrent not applied: %d", cfg.Forges[0].MaxConcurrent)
+	if cfg.Upstreams[0].MaxConcurrent != defaultMaxConcurrent {
+		t.Errorf("default max_concurrent not applied: %d", cfg.Upstreams[0].MaxConcurrent)
 	}
 }
 
@@ -129,41 +129,53 @@ func TestInvalid(t *testing.T) {
 		{"bad enum", minimal + "defaults:\n  verify: sometimes\n", []string{"defaults.verify"}},
 		{"negative min_release_age", minimal + "defaults:\n  min_release_age: -1h\n", []string{"defaults.min_release_age: must not be negative"}},
 		{"min_release_age in days", minimal + "defaults:\n  min_release_age: 14d\n", []string{"14d"}},
-		{"forge without url", minimal + "forges:\n  - {name: f, type: forgejo}\n", []string{"url: is required"}},
-		{"forge over http", minimal + "forges:\n  - {name: f, type: forgejo, url: \"http://git\"}\n", []string{"https URL"}},
-		{"two tokens", minimal + "forges:\n  - {name: gh, type: github, token_env: A, token_file: /b}\n", []string{"not both"}},
-		{"unknown forge", minimal + "sources:\n  - {name: s, forge: nope, repo: a/b}\n", []string{`unknown forge "nope"`}},
-		{"repo and org", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, repo: a/b, org: a}\n", []string{"exactly one of repo, org or group"}},
-		{"group on github", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, group: a}\n", []string{"use org"}},
-		{"unknown suite", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    forge: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", suite: nobel}\n", []string{`unknown suite "nobel" (formats.deb.suites: stable)`}},
-		{"bad glob", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, repo: a/b, owns: [\"[a-\"]}\n", []string{"sources[0].owns[0]"}},
-		{"bad checksums glob", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, repo: a/b, checksums: [\"ok\", \"[x\"]}\n", []string{"sources[0].checksums[1]"}},
+		{"forge without url", minimal + "upstreams:\n  - {name: f, type: forgejo}\n", []string{"url: is required"}},
+		{"forge over http", minimal + "upstreams:\n  - {name: f, type: forgejo, url: \"http://git\"}\n", []string{"https URL"}},
+		{"two tokens", minimal + "upstreams:\n  - {name: gh, type: github, token_env: A, token_file: /b}\n", []string{"not both"}},
+		{"unknown forge", minimal + "sources:\n  - {name: s, upstream: nope, repo: a/b}\n", []string{`sources[0].upstream: unknown upstream "nope"`}},
+		{"repo and org", minimal + "upstreams:\n  - {name: gh, type: github}\nsources:\n  - {name: s, upstream: gh, repo: a/b, org: a}\n", []string{"exactly one of repo, org or group"}},
+		{"group on github", minimal + "upstreams:\n  - {name: gh, type: github}\nsources:\n  - {name: s, upstream: gh, group: a}\n", []string{"use org"}},
+		{"unknown suite", minimal + "upstreams:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    upstream: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", suite: nobel}\n", []string{`unknown suite "nobel" (formats.deb.suites: stable)`}},
+		{"bad glob", minimal + "upstreams:\n  - {name: gh, type: github}\nsources:\n  - {name: s, upstream: gh, repo: a/b, owns: [\"[a-\"]}\n", []string{"sources[0].owns[0]"}},
+		{"bad checksums glob", minimal + "upstreams:\n  - {name: gh, type: github}\nsources:\n  - {name: s, upstream: gh, repo: a/b, checksums: [\"ok\", \"[x\"]}\n", []string{"sources[0].checksums[1]"}},
 		{"no format", serverOnly, []string{"no package format is configured"}},
 		{"formats null", serverOnly + "formats:\n  # deb: {}\n", []string{"no package format is configured"}},
 		{"format at top level", serverOnly + "deb: {}\n", []string{"field deb not found"}},
 		{"unknown format", serverOnly + "formats:\n  apk: {}\n", []string{"field apk not found"}},
 		{"unknown format key", serverOnly + "formats:\n  deb:\n    suite: [stable]\n", []string{"field suite not found"}},
-		{"suite without deb", serverOnly + "formats:\n  rpm: {}\nforges:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    forge: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", suite: stable}\n", []string{"sources[0].assets[0].suite: set, but formats.deb is not configured"}},
-		{"release without rpm", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    forge: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", release: stable}\n", []string{"sources[0].assets[0].release: set, but formats.rpm is not configured"}},
+		{"suite without deb", serverOnly + "formats:\n  rpm: {}\nupstreams:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    upstream: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", suite: stable}\n", []string{"sources[0].assets[0].suite: set, but formats.deb is not configured"}},
+		{"release without rpm", minimal + "upstreams:\n  - {name: gh, type: github}\nsources:\n  - name: s\n    upstream: gh\n    repo: a/b\n    assets:\n      - {match: \"*\", release: stable}\n", []string{"sources[0].assets[0].release: set, but formats.rpm is not configured"}},
 		{"oci retention", serverOnly + "formats:\n  oci:\n    retention: -1\n", []string{"formats.oci.retention: must not be negative"}},
 		{"oci expiry", serverOnly + "formats:\n  oci:\n    upload_expiry: 10s\n", []string{"formats.oci.upload_expiry"}},
 		{"oci public_url with path", serverOnly + "formats:\n  oci:\n    public_url: https://reg.example/v2\n", []string{"formats.oci.public_url"}},
 		{"oci public_url not http", serverOnly + "formats:\n  oci:\n    public_url: reg.example\n", []string{"formats.oci.public_url"}},
 		{"oci public_url with credentials", serverOnly + "formats:\n  oci:\n    public_url: https://u:secret@reg.example\n", []string{"formats.oci.public_url", "u:xxxxx@"}},
 		{"public_url with credentials", "formats:\n  deb: {}\nserver:\n  public_url: https://u:secret@repo.example\n", []string{"server.public_url", "u:xxxxx@"}},
-		{"registry over http", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"http://reg\"}\n", []string{"registries[0].url"}},
-		{"registry with path", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg/v2\"}\n", []string{"without a path"}},
-		{"username without token", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\", username: u}\n", []string{"needs token_env or token_file"}},
-		{"bad auth host", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\", auth_hosts: [\"https://x\"]}\n", []string{"auth_hosts[0]"}},
-		{"registry source without oci", minimal + "registries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b, tags: [\"*\"]}\n", []string{"need formats.oci"}},
-		{"registry source without tags", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b}\n", []string{"sources[0].tags"}},
-		{"registry source with assets", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b, tags: [x], repo: a/b}\n", []string{"only apply to forge sources"}},
-		{"bad image", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: A/B, tags: [x]}\n", []string{"sources[0].image"}},
-		{"reserved image name", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: s, registry: r, image: a/b, as: a/manifests, tags: [x]}\n", []string{"reserved component"}},
-		{"unknown registry", serverOnly + "formats:\n  oci: {}\nsources:\n  - {name: s, registry: r, image: a/b, tags: [x]}\n", []string{`unknown registry "r"`}},
-		{"forge and registry", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nforges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, registry: r, image: a/b, tags: [x]}\n", []string{"forge or registry, not both"}},
-		{"same local image name", serverOnly + "formats:\n  oci: {}\nregistries:\n  - {name: r, url: \"https://reg\"}\nsources:\n  - {name: a, registry: r, image: x/tool, as: tool, tags: [x]}\n  - {name: b, registry: r, image: y/tool, as: tool, tags: [x]}\n", []string{`sources[1]: serves its images as "tool", as source "a" does`}},
-		{"source override", minimal + "forges:\n  - {name: gh, type: github}\nsources:\n  - {name: s, forge: gh, repo: a/b, retention: 0}\n", []string{"sources[0].retention"}},
+		{"registry over http", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"http://reg\"}\n", []string{"upstreams[0].url"}},
+		{"registry with path", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"https://reg/v2\"}\n", []string{"without a path"}},
+		{"username without token", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"https://reg\", username: u}\n", []string{"needs token_env or token_file"}},
+		{"bad auth host", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"https://reg\", auth_hosts: [\"https://x\"]}\n", []string{"auth_hosts[0]"}},
+		{"registry source without oci", minimal + "upstreams:\n  - {name: r, type: oci, url: \"https://reg\"}\nsources:\n  - {name: s, upstream: r, image: a/b, tags: [\"*\"]}\n", []string{"need formats.oci"}},
+		{"registry source without tags", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"https://reg\"}\nsources:\n  - {name: s, upstream: r, image: a/b}\n", []string{"sources[0].tags"}},
+		{"registry source with assets", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"https://reg\"}\nsources:\n  - {name: s, upstream: r, image: a/b, tags: [x], repo: a/b}\n", []string{"only apply to sources of a forge upstream"}},
+		{"bad image", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"https://reg\"}\nsources:\n  - {name: s, upstream: r, image: A/B, tags: [x]}\n", []string{"sources[0].image"}},
+		{"reserved image name", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"https://reg\"}\nsources:\n  - {name: s, upstream: r, image: a/b, as: a/manifests, tags: [x]}\n", []string{"reserved component"}},
+		{"unknown registry", serverOnly + "formats:\n  oci: {}\nsources:\n  - {name: s, upstream: r, image: a/b, tags: [x]}\n", []string{`sources[0].upstream: unknown upstream "r"`}},
+		{"username on a forge", minimal + "upstreams:\n  - {name: gh, type: github, username: u, token_env: T}\n", []string{"upstreams[0]: username and auth_hosts only apply to type oci"}},
+		{"auth_hosts on a forge", minimal + "upstreams:\n  - {name: gh, type: github, auth_hosts: [auth.example]}\n", []string{"only apply to type oci"}},
+		{"oci without url", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci}\n", []string{"upstreams[0].url: must be an https URL without a path"}},
+		{"unknown upstream type", minimal + "upstreams:\n  - {name: x, type: npm, url: \"https://x\"}\n", []string{"upstreams[0].type: must be github, forgejo, gitea, gitlab or oci"}},
+		{"missing type", minimal + "upstreams:\n  - {name: x, url: \"https://x\"}\n", []string{"upstreams[0].type"}},
+		{"duplicate upstream", minimal + "upstreams:\n  - {name: gh, type: github}\n  - {name: gh, type: gitlab, url: \"https://gl\"}\n", []string{`upstreams[1].name: "gh" is used by another upstream`}},
+		{"source without upstream", minimal + "sources:\n  - {name: s, repo: a/b}\n", []string{"sources[0].upstream: is required"}},
+		{"forge keys on an oci source", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"https://reg\"}\nsources:\n  - {name: s, upstream: r, image: a/b, tags: [x], org: a}\n", []string{"only apply to sources of a forge upstream"}},
+		{"image keys on a forge source", minimal + "upstreams:\n  - {name: gh, type: github}\nsources:\n  - {name: s, upstream: gh, repo: a/b, as: x}\n", []string{"image, tags and as only apply to sources of an oci upstream"}},
+		{"upstream url with credentials", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"https://u:secret@reg/v2\"}\n", []string{"upstreams[0].url", "u:xxxxx@"}},
+		{"upstream proxy with credentials", minimal + "upstreams:\n  - {name: gh, type: github, proxy: \"ftp://u:secret@proxy\"}\n", []string{"upstreams[0].proxy", "u:xxxxx@"}},
+		{"old forges key", minimal + "forges:\n  - {name: gh, type: github}\n", []string{"field forges not found"}},
+		{"old registry key in a source", minimal + "upstreams:\n  - {name: gh, type: github}\nsources:\n  - {name: s, registry: gh, repo: a/b}\n", []string{"field registry not found"}},
+		{"same local image name", serverOnly + "formats:\n  oci: {}\nupstreams:\n  - {name: r, type: oci, url: \"https://reg\"}\nsources:\n  - {name: a, upstream: r, image: x/tool, as: tool, tags: [x]}\n  - {name: b, upstream: r, image: y/tool, as: tool, tags: [x]}\n", []string{`sources[1]: serves its images as "tool", as source "a" does`}},
+		{"source override", minimal + "upstreams:\n  - {name: gh, type: github}\nsources:\n  - {name: s, upstream: gh, repo: a/b, retention: 0}\n", []string{"sources[0].retention"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -176,6 +188,10 @@ func TestInvalid(t *testing.T) {
 				if !strings.Contains(err.Error(), w) {
 					t.Errorf("error does not mention %q:\n%v", w, err)
 				}
+			}
+			// Passwords in URLs are redacted from every message.
+			if strings.Contains(err.Error(), "secret") {
+				t.Errorf("error shows a password:\n%v", err)
 			}
 		})
 	}
@@ -203,12 +219,12 @@ func TestAllProblemsReportedAtOnce(t *testing.T) {
 }
 
 func TestOwnsOverlap(t *testing.T) {
-	y := minimal + `forges:
+	y := minimal + `upstreams:
   - {name: gh, type: github}
 sources:
-  - {name: tool, forge: gh, repo: a/tool, owns: ["tool-*"]}
-  - {name: cli, forge: gh, repo: a/cli, owns: ["*-cli"]}
-  - {name: other, forge: gh, repo: a/other, owns: ["other"]}
+  - {name: tool, upstream: gh, repo: a/tool, owns: ["tool-*"]}
+  - {name: cli, upstream: gh, repo: a/cli, owns: ["*-cli"]}
+  - {name: other, upstream: gh, repo: a/other, owns: ["other"]}
 `
 	_, err := Parse([]byte(y))
 	if err == nil {
@@ -275,12 +291,12 @@ func TestHolderKeepsConfigOnInvalidReload(t *testing.T) {
 func TestMinReleaseAgePrecedence(t *testing.T) {
 	cfg, err := Parse([]byte(minimal + `defaults:
   min_release_age: 72h
-forges:
+upstreams:
   - {name: gh, type: github}
 sources:
-  - {name: a, forge: gh, repo: o/a}
-  - {name: b, forge: gh, repo: o/b, min_release_age: 0s}
-  - {name: c, forge: gh, repo: o/c, min_release_age: 336h}
+  - {name: a, upstream: gh, repo: o/a}
+  - {name: b, upstream: gh, repo: o/b, min_release_age: 0s}
+  - {name: c, upstream: gh, repo: o/c, min_release_age: 336h}
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -301,18 +317,17 @@ func TestOwnsOverlapByKind(t *testing.T) {
 	base := serverOnly + `formats:
   deb: {}
   oci: {}
-forges:
+upstreams:
   - {name: gh, type: github}
-registries:
-  - {name: r, url: "https://reg"}
+  - {name: r, type: oci, url: "https://reg"}
 sources:
-  - {name: tool, forge: gh, repo: a/tool, owns: ["tool"]}
-  - {name: image, registry: r, image: a/tool, tags: ["*"], owns: ["tool"]}
+  - {name: tool, upstream: gh, repo: a/tool, owns: ["tool"]}
+  - {name: image, upstream: r, image: a/tool, tags: ["*"], owns: ["tool"]}
 `
 	if _, err := Parse([]byte(base)); err != nil {
 		t.Fatalf("forge and registry source owning tool: %v", err)
 	}
-	_, err := Parse([]byte(base + "  - {name: image2, registry: r, image: a/tool2, tags: [\"*\"], owns: [\"t*\"]}\n"))
+	_, err := Parse([]byte(base + "  - {name: image2, upstream: r, image: a/tool2, tags: [\"*\"], owns: [\"t*\"]}\n"))
 	if err == nil || !strings.Contains(err.Error(), `overlaps "tool" in source "image"`) {
 		t.Errorf("two registry sources owning tool: %v", err)
 	}

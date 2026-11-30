@@ -38,7 +38,7 @@ func later(a, b time.Time) time.Time {
 
 type github struct{ *httpClient }
 
-func newGitHub(h *httpClient, f config.Forge) *github {
+func newGitHub(h *httpClient, f config.Upstream) *github {
 	if f.URL == "" {
 		h.base, _ = url.Parse("https://api.github.com")
 	} else {

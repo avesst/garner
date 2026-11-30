@@ -342,9 +342,10 @@ func (registryFormat) FromRegistries() {}
 
 func TestReservationsFollowSourceKind(t *testing.T) {
 	cfg := config.Default()
+	cfg.Upstreams = []config.Upstream{{Name: "gh", Type: "github"}, {Name: "r", Type: config.UpstreamOCI}}
 	cfg.Sources = []config.Source{
-		{Name: "tool", Forge: "gh", Owns: []string{"tool"}},
-		{Name: "image", Registry: "r", Image: "a/tool", Owns: []string{"team/*"}},
+		{Name: "tool", Upstream: "gh", Owns: []string{"tool"}},
+		{Name: "image", Upstream: "r", Image: "a/tool", Owns: []string{"team/*"}},
 	}
 	tests := []struct {
 		fm   format.Format

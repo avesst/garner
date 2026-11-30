@@ -34,7 +34,7 @@ type Syncer struct {
 	Blobs    *blob.Store
 	Ingester *ingest.Ingester
 	// NewClient builds registry clients; tests replace it.
-	NewClient func(config.Registry) (*Client, error)
+	NewClient func(config.Upstream) (*Client, error)
 	// Now is the clock for min_release_age; tests replace it.
 	Now func() time.Time
 
@@ -45,7 +45,7 @@ type Syncer struct {
 }
 
 type cachedClient struct {
-	cfg    config.Registry
+	cfg    config.Upstream
 	client *Client
 }
 
@@ -58,7 +58,7 @@ func (s *Syncer) Reset() {
 }
 
 // client returns the shared client of a registry.
-func (s *Syncer) client(r config.Registry) (*Client, error) {
+func (s *Syncer) client(r config.Upstream) (*Client, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if c, ok := s.clients[r.Name]; ok && reflect.DeepEqual(c.cfg, r) {
@@ -91,11 +91,11 @@ func (s *Syncer) now() time.Time {
 // SyncImages syncs one registry source.
 func (s *Syncer) SyncImages(ctx context.Context, src config.Source, cfg *config.Config, log *slog.Logger) (gsync.ImageResult, error) {
 	var res gsync.ImageResult
-	idx := slices.IndexFunc(cfg.Registries, func(r config.Registry) bool { return r.Name == src.Registry })
-	if idx < 0 {
-		return res, fmt.Errorf("unknown registry %q", src.Registry)
+	up, ok := cfg.Upstream(src.Upstream)
+	if !ok || !up.IsRegistry() {
+		return res, fmt.Errorf("unknown registry upstream %q", src.Upstream)
 	}
-	c, err := s.client(cfg.Registries[idx])
+	c, err := s.client(up)
 	if err != nil {
 		return res, err
 	}

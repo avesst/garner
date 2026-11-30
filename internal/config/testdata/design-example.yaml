@@ -42,7 +42,7 @@ defaults:
   approval: auto              # auto | manual
   prereleases: false
 
-forges:
+upstreams:
   - name: github
     type: github
     token_env: GITHUB_TOKEN
@@ -60,7 +60,7 @@ forges:
 
 sources:
   - name: tool
-    forge: forgejo-intern
+    upstream: forgejo-intern
     repo: platform/tool
     owns: ["tool", "tool-*"]
     assets:
@@ -74,7 +74,7 @@ sources:
     exclude: ["*-musl*"]
 
   - name: platform-group
-    forge: gitlab-intern
+    upstream: gitlab-intern
     group: platform           # org: for github/forgejo
     include: ["*"]
     exclude: ["legacy-*"]

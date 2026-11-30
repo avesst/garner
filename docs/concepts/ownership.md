@@ -53,7 +53,7 @@ A source can reserve names ahead of any delivery with `owns:`:
 ```yaml
 sources:
   - name: tool
-    forge: github
+    upstream: github
     repo: example/tool
     owns: ["tool", "tool-*"]
 ```

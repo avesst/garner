@@ -78,8 +78,7 @@ from an environment variable:
 
 | Secret | Keys |
 |---|---|
-| Forge token | `forges[].token_file` or `token_env` |
-| Registry password or token | `registries[].token_file` or `token_env` |
+| Forge token, registry password or token | `upstreams[].token_file` or `token_env` |
 | Signing key | `signing.keys[].key_file` |
 | Signing key passphrase | `signing.keys[].passphrase_file` |
 
@@ -96,7 +95,7 @@ LoadCredential=signing-key:/etc/garner/secrets/2027.asc
 and point the keys at the copies systemd makes:
 
 ```yaml
-forges:
+upstreams:
   - name: github
     type: github
     token_file: /run/credentials/garner.service/github

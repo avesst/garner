@@ -96,7 +96,7 @@ without assets (no asset matched the rules), the skipped assets
 for `min_release_age`.
 
 - **Rate limited:** errors mention the rate limit, and
-  `garner_forge_ratelimit_remaining` is low. Give the forge a token.
+  `garner_upstream_ratelimit_remaining` is low. Give the upstream a token.
 - **Private repository, downloads fail:** the forge's `url` must be the
   address the forge puts in its asset links; links to other hosts are
   fetched without the token.
