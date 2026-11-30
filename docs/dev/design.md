@@ -1046,8 +1046,8 @@ and commit are one line in the page footer.
 
 The live parts, source health and conflicts, are state that changes
 without a publish. A small inline script fetches them from
-`GET /api/v1/status`, whose `kind` (`forge` or `registry`) places each
-source under its ecosystem. When garner is not reachable, for example
+`GET /api/v1/status`, whose `namespaces` place each source under the
+ecosystems it delivers to. When garner is not reachable, for example
 while the proxy serves `public/` and garner is stopped, they say that the
 status is unavailable; the rest of the page still works.
 

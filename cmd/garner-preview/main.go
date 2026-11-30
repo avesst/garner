@@ -400,9 +400,10 @@ func demoStatus(st status, snapshot string) server.Status {
 	out := server.Status{Version: "preview", ConfigHash: "preview", CurrentSnapshot: snapshot,
 		PublishedAt: now.Format(time.RFC3339), Sources: []server.SourceStatus{}, OpenConflicts: st.conflicts}
 	for i := range st.sources {
-		s := server.SourceStatus{Name: fmt.Sprintf("forge-%02d", i), Kind: "forge"}
+		s := server.SourceStatus{Name: fmt.Sprintf("forge-%02d", i), Upstream: "github", Type: "github",
+			Namespaces: []string{"os"}}
 		if i%2 == 1 {
-			s.Name, s.Kind = fmt.Sprintf("registry-%02d", i), "registry"
+			s.Name, s.Upstream, s.Type, s.Namespaces = fmt.Sprintf("registry-%02d", i), "ghcr", "oci", []string{"oci"}
 		}
 		run := now.Add(-time.Duration(i+1) * 7 * time.Minute)
 		s.LastRun = run.Format(time.RFC3339)

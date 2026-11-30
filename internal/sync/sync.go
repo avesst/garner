@@ -269,13 +269,28 @@ func (m *Manager) Status(ctx context.Context) []server.SourceStatus {
 		skipped := slices.Clone(m.skipped[s.Name])
 		deferred := slices.Clone(m.deferred[s.Name])
 		m.mu.Unlock()
-		kind := server.KindForge
-		if cfg.IsRegistrySource(s) {
-			kind = server.KindRegistry
-		}
-		out = append(out, server.SourceStatus{Name: s.Name, Kind: kind, LastRun: st.LastRun,
+		up, _ := cfg.Upstream(s.Upstream)
+		out = append(out, server.SourceStatus{Name: s.Name, Upstream: s.Upstream, Type: up.Type,
+			Namespaces: m.namespaces(cfg.IsRegistrySource(s)), LastRun: st.LastRun,
 			LastSuccess: st.LastSuccess, LastError: st.LastError, Unmatched: info, Skipped: skipped,
 			Deferred: deferred})
+	}
+	return out
+}
+
+// namespaces returns the namespaces of the formats a source can deliver
+// to, in registration order: registry formats for a registry source, the
+// formats that take files for a forge source.
+func (m *Manager) namespaces(registry bool) []string {
+	out := []string{}
+	if m.Formats == nil {
+		return out
+	}
+	for _, fm := range m.Formats.All() {
+		_, fromRegistries := fm.(format.RegistryFormat)
+		if fromRegistries == registry && !slices.Contains(out, fm.Namespace()) {
+			out = append(out, fm.Namespace())
+		}
 	}
 	return out
 }

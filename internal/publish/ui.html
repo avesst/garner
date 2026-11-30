@@ -157,7 +157,7 @@ footer code { font: .75rem var(--mono); color: var(--fg); }
 
 <div id="ecos">
 {{- range .Tabs}}
-<section class="eco" id="eco-{{.ID}}" data-kind="{{.Kind}}">
+<section class="eco" id="eco-{{.ID}}">
 <h2 class="eco-h">{{.Label}}</h2>
 {{- if .Clients}}
 <section>
@@ -229,7 +229,7 @@ A dashed cell is a configured architecture with nothing published.</p>
 {{- end}}
 <section>
 <h2>Sync sources</h2>
-<div class="src" data-kind="{{.Kind}}"><p class="muted">Loading live status…</p></div>
+<div class="src" data-namespace="{{.ID}}"><p class="muted">Loading live status…</p></div>
 </section>
 </div>
 </div>
@@ -422,7 +422,7 @@ function tabBar(cls, sections, heading, container, before) {
 
 (function () {
   var pills = document.getElementById("pills");
-  var boxes = document.querySelectorAll(".src[data-kind]");
+  var boxes = document.querySelectorAll(".src[data-namespace]");
   function text(tag, s, cls) { var e = document.createElement(tag); if (s != null) e.textContent = s; if (cls) e.className = cls; return e; }
   function pill(cls, s) { var p = text("span", null, "pill " + cls); p.appendChild(text("i")); p.appendChild(document.createTextNode(s)); pills.appendChild(p); return p; }
   // The same page is served at the root, current/ and snapshots/<id>/;
@@ -465,14 +465,15 @@ function tabBar(cls, sections, heading, container, before) {
       d.appendChild(box);
       return d;
     }
-    // Each tab lists the sources of its kind. Failing sources first. With
-    // many sources, the healthy ones collapse into one line that names the
-    // oldest success, so a source that stopped syncing without an error
-    // still stands out; expanded, they are listed oldest first.
+    // Each tab lists the sources that deliver to its namespace, failing
+    // sources first. With many sources, the healthy ones collapse into one
+    // line that names the oldest success, so a source that stopped syncing
+    // without an error still stands out; expanded, they are listed oldest
+    // first.
     boxes.forEach(function (el) {
       el.textContent = "";
-      var kind = el.getAttribute("data-kind");
-      var srcs = all.filter(function (x) { return (x.kind || "forge") === kind; });
+      var ns = el.getAttribute("data-namespace");
+      var srcs = all.filter(function (x) { return (x.namespaces || []).indexOf(ns) >= 0; });
       if (srcs.length === 0) { el.appendChild(text("p", "No sync sources for these.", "muted")); return; }
       var bad = srcs.filter(function (x) { return x.last_error; });
       var good = srcs.filter(function (x) { return !x.last_error; });

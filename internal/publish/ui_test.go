@@ -166,7 +166,7 @@ func TestUIByEcosystem(t *testing.T) {
 	for _, want := range []string{
 		`<h2 class="eco-h">Linux packages</h2>`, `<h2 class="eco-h">Container images</h2>`,
 		`<h2>Browse <span class="muted count">(3)</span></h2>`,
-		`<div class="src" data-kind="forge">`, `<div class="src" data-kind="registry">`,
+		`<div class="src" data-namespace="os">`, `<div class="src" data-namespace="oci">`,
 		`<small>apt</small>`, `<small>dnf</small>`, `data-dist="testing"`,
 		"docker pull repo.test/&lt;name&gt;:&lt;tag&gt;", "<code>team/</code> 2", "<code>mirror/</code> 1",
 	} {

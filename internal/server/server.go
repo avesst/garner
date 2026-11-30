@@ -35,18 +35,15 @@ type Syncer interface {
 	IgnoreAge(ctx context.Context, source, repo, tag, by string) error
 }
 
-// Kinds of sync source in SourceStatus. The UI lists each
-// under the ecosystem it delivers (section 14).
-const (
-	KindForge    = "forge"
-	KindRegistry = "registry"
-)
-
 // SourceStatus is one source's sync state.
 type SourceStatus struct {
 	Name string `json:"name"`
-	// Kind is KindForge or KindRegistry.
-	Kind        string   `json:"kind"`
+	// Upstream and Type are the source's upstream and its type.
+	Upstream string `json:"upstream"`
+	Type     string `json:"type"`
+	// Namespaces are the ecosystems the source can deliver to; the UI
+	// lists the source under each (section 14).
+	Namespaces  []string `json:"namespaces"`
 	LastRun     string   `json:"last_run,omitempty"`
 	LastSuccess string   `json:"last_success,omitempty"`
 	LastError   string   `json:"last_error,omitempty"`

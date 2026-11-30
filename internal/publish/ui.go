@@ -64,9 +64,6 @@ type ecosystem struct {
 	Label   string
 	Signed  bool
 	Formats []format.Format
-	// Kind is the kind of sync source that delivers the ecosystem,
-	// "forge" or "registry", as the status API reports it.
-	Kind string
 }
 
 // ecosystems groups the enabled formats by namespace, in registration
@@ -77,7 +74,7 @@ func (p *Publisher) ecosystems() []*ecosystem {
 	for _, fm := range p.Formats.All() {
 		e, ok := byNS[fm.Namespace()]
 		if !ok {
-			e = &ecosystem{ID: fm.Namespace(), Label: fm.Namespace(), Kind: "forge"}
+			e = &ecosystem{ID: fm.Namespace(), Label: fm.Namespace()}
 			if pr, ok := fm.(format.Presenter); ok {
 				if pres := pr.Presentation(); pres.Ecosystem != "" {
 					e.Label = pres.Ecosystem
@@ -88,9 +85,6 @@ func (p *Publisher) ecosystems() []*ecosystem {
 		}
 		if pr, ok := fm.(format.Presenter); ok && pr.Presentation().Signed {
 			e.Signed = true
-		}
-		if _, ok := fm.(format.RegistryFormat); ok {
-			e.Kind = "registry"
 		}
 		e.Formats = append(e.Formats, fm)
 	}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,7 +28,6 @@ import (
 	"github.com/avesst/garner/internal/format"
 	"github.com/avesst/garner/internal/ingest"
 	"github.com/avesst/garner/internal/publish"
-	"github.com/avesst/garner/internal/server"
 	"github.com/avesst/garner/internal/store"
 )
 
@@ -936,20 +936,33 @@ func TestPendingReleaseRetriedWhenListingUnchanged(t *testing.T) {
 	}
 }
 
-// The status tells forge and registry sources apart, so the UI
-// lists each under its ecosystem.
-func TestStatusKind(t *testing.T) {
+// imageFormat stands in for a format registry sources deliver.
+type imageFormat struct{ deb.Format }
+
+func (imageFormat) Name() string      { return "img" }
+func (imageFormat) Namespace() string { return "images" }
+func (imageFormat) FromRegistries()   {}
+
+// The status names each source's upstream and the namespaces it delivers
+// to, so the UI lists it under those ecosystems.
+func TestStatusNamespaces(t *testing.T) {
 	f := newFixture(t, config.Source{Name: "tool", Repo: "org/tool"})
+	reg, err := format.NewRegistry(deb.Format{}, imageFormat{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.m.Formats = reg
 	cfg := *f.cfg
 	cfg.Upstreams = append(slices.Clone(cfg.Upstreams), config.Upstream{Name: "r", Type: config.UpstreamOCI})
 	cfg.Sources = append(cfg.Sources, config.Source{Name: "img", Upstream: "r", Image: "a/b", Tags: []string{"*"}})
 	f.live.Store(&cfg)
-	kinds := map[string]string{}
+	got := map[string]string{}
 	for _, s := range f.m.Status(context.Background()) {
-		kinds[s.Name] = s.Kind
+		got[s.Name] = fmt.Sprintf("%s %s %v", s.Upstream, s.Type, s.Namespaces)
 	}
-	if kinds["tool"] != server.KindForge || kinds["img"] != server.KindRegistry {
-		t.Errorf("kinds %v", kinds)
+	want := map[string]string{"tool": "gh github [os]", "img": "r oci [images]"}
+	if !maps.Equal(got, want) {
+		t.Errorf("status = %v, want %v", got, want)
 	}
 }
 

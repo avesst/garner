@@ -104,7 +104,9 @@ garner's own state, as `garner status` and the UI show it. No parameters.
   "sources": [
     {
       "name": "tool",
-      "kind": "forge",
+      "upstream": "github",
+      "type": "github",
+      "namespaces": ["os"],
       "last_run": "...",
       "last_success": "...",
       "last_error": "",
@@ -116,7 +118,11 @@ garner's own state, as `garner status` and the UI show it. No parameters.
 }
 ```
 
-`kind` is `forge` or `registry`. Empty fields are left out.
+`upstream` and `type` are the source's upstream and its type.
+`namespaces` are the ecosystems the source can deliver to: `os` for deb
+and rpm packages, `oci` for images. These three are always present,
+`namespaces` as `[]` when none of the source's formats is enabled; other
+empty fields are left out.
 
 | Code | When |
 |---|---|
